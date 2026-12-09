@@ -1,11 +1,11 @@
 {
- "version": "3.21.0",
- "notes": "캘린더 탭(월간·주간 달력, 일정+마감 할 일) · PC 대화 탭 · PC·휴대폰 대화 이어쓰기 (Claude도 앞 대화를 같이 기억)",
+ "version": "3.22.0",
+ "notes": "탭 정리: 오늘·캘린더·대화·할 일·메모·설정 (PC·휴대폰 같게) · 도구·기록은 설정 안으로 · 캘린더에서 지난 날 '한 일' 보기",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "67b94d481f4aab0442abf78f743fbc9b82249606ff13d698e4f0ba625dd67827"
+    "sha256": "f80a0e2b5bc57f62c64d03041f3ca03fc910b6bf49b342e7c8be54d4586b69ef"
    },
    {
     "path": "README.txt",
@@ -177,16 +177,16 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
+    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
    },
    {
     "path": "ui/index.html",
-    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
+    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
    }
   ]
  },
  "mac": {
-  "version": "3.21.0",
+  "version": "3.22.0",
   "shell": 11,
   "res": [
    {
@@ -331,11 +331,11 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
+    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
    },
    {
     "path": "ui/index.html",
-    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
+    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "6ed25779fb19fdab1aa720b59c911750e3c4c9208e0496bb72e2605302947616"
+    "sha256": "46058ff89ee6dab89b7f99a6a21b117815ecf0e1f3967e51802d462c95f332fb"
    },
    {
     "path": "dmg/background.png",
@@ -549,11 +549,11 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
+    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
+    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
    },
    {
     "path": "res/webapp_url.txt",

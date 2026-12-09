@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.21.0'
+$AppVersion = '3.22.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -703,7 +703,7 @@ function New-CmdAction([string]$id, [int]$arg) {
         'dndoff' { '방해 금지 끄기' }
         'clip' { '클립보드 기록 보기' }
         'log' { '업무일지·통계 보기' }
-        'tool' { '도구 탭 열기 (바로가기·상용구)' }
+        'tool' { '바로가기·상용구·클립보드 열기' }
         'weather' { '날씨 보기' }
         'nb' { '수첩 열기' }
         'set' { '설정 열기' }
@@ -3545,7 +3545,11 @@ function Get-CalRange([string]$fromS, [string]$toS) {
         while ($d -le $last -and $days.Count -lt 40) { if ($d -ge $from -and $d -lt $to) { $days += $d.ToString('yyyy-MM-dd', $Inv) }; $d = $d.AddDays(1) }
         @{ id = $e.id; title = $e.title; location = $e.location; allDay = [bool]$e.allDay; days = $days; time = $e.start.ToString('HH:mm'); endTime = $e.end.ToString('HH:mm'); past = [bool]($e.end -lt $now) } })
     $tds = @($Todos | Where-Object { $_.due -and $_.due -ge $from -and $_.due -lt $to } | ForEach-Object { @{ id = $_.id; title = $_.title; day = $_.due.ToString('yyyy-MM-dd', $Inv); time = $(if ($_.hasTime) { $_.due.ToString('HH:mm') } else { '' }); done = [bool]$_.done } })
-    return @{ ok = $true; events = $evs; todos = $tds; loading = $loading }
+    # 지난 날은 '한 일' (끝낸 할 일 · 집중 · 메모)
+    $lg = @($Journal | Where-Object { $_.at -ge $from -and $_.at -lt $to -and $_.type -in @('done', 'focus', 'memo') } | Sort-Object at | Select-Object -First 400 | ForEach-Object {
+        $tx = [string]$_.text; if ($tx.Length -gt 80) { $tx = $tx.Substring(0, 80) + '…' }
+        @{ day = $_.at.ToString('yyyy-MM-dd', $Inv); time = $_.at.ToString('HH:mm'); type = [string]$_.type; text = $tx; n = [int]$_.n } })
+    return @{ ok = $true; events = $evs; todos = $tds; log = $lg; loading = $loading }
 }
 function Cal-Result($ctx, $r) {
     $c = $CalCache[[string]$ctx.key]; if (-not $c) { return }

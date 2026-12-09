@@ -646,7 +646,7 @@ class Assistant(private val ctx: Context) {
             "home" -> return Reply(listOf("저는 둥지에서 쉬고 있을게요. 부르면 바로 나와요!", "잘 자요~ 아니 잘 쉬어요! 삐요").random())
             "wake" -> return Reply("부르셨어요? 삐요!", mood = "happy")
             "widget" -> return Reply("휴대폰에서는 홈 화면을 길게 눌러 '위젯'에서 오목이를 골라 주세요! 할 일·일정·메모장 위젯이 있어요.")
-            "tab" -> return Reply("열어 드릴게요!", effect = Effect.Tab(when (a.id) { "tab_todo" -> "tasks"; "tab_memo" -> "memos"; "tab_set" -> "settings"; else -> "today" }))
+            "tab" -> return Reply("열어 드릴게요!", effect = Effect.Tab(when (a.id) { "tab_todo" -> "tasks"; "tab_memo" -> "memos"; "tab_set" -> "settings"; "tab_event", "tab_log" -> "cal"; else -> "today" }))
             "clipmemo" -> return Reply("복사한 글을 메모에 적을게요.", effect = Effect.ClipMemo)
             "memo" -> return addMemo(a.a)
             "todo" -> return addTodo(a.a)

@@ -87,6 +87,8 @@ fun CalendarScreen(st: AppState, vm: AppVm) {
         return evs.filter { it.start < b && (if (it.allDay) it.end > a else it.end > a || it.start >= a) }.sortedWith(compareBy({ !it.allDay }, { it.start }))
     }
     fun dayTodos(d: LocalDate) = st.todos.filter { it.due != null && Kt.ld(it.due) == d }
+    // 이날 끝낸 일 (마감일과 상관없이 끝낸 날 기준)
+    fun dayDone(d: LocalDate) = st.todos.filter { it.done && it.doneAt != null && Kt.ld(it.doneAt) == d && !(it.due != null && Kt.ld(it.due) == d) }.sortedBy { it.doneAt }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -126,13 +128,13 @@ fun CalendarScreen(st: AppState, vm: AppVm) {
                 }
                 item {
                     Spacer(Modifier.height(14.dp))
-                    DayList(sel, dayEvents(sel), dayTodos(sel), sel == today, vm, act)
+                    DayList(sel, dayEvents(sel), dayTodos(sel), dayDone(sel), sel == today, vm, act)
                 }
             } else {
                 for (i in 0 until 7) item {
                     val d = start.plusDays(i.toLong())
                     Spacer(Modifier.height(8.dp))
-                    DayList(d, dayEvents(d), dayTodos(d), d == today, vm, act)
+                    DayList(d, dayEvents(d), dayTodos(d), dayDone(d), d == today, vm, act)
                 }
             }
         }
@@ -140,7 +142,7 @@ fun CalendarScreen(st: AppState, vm: AppVm) {
 }
 
 @Composable
-private fun DayList(d: LocalDate, evs: List<CalEvent>, tds: List<com.adeccokorea.omoki.data.Todo>, isToday: Boolean, vm: AppVm, act: Activity?) {
+private fun DayList(d: LocalDate, evs: List<CalEvent>, tds: List<com.adeccokorea.omoki.data.Todo>, done: List<com.adeccokorea.omoki.data.Todo>, isToday: Boolean, vm: AppVm, act: Activity?) {
     val wk = listOf("월", "화", "수", "목", "금", "토", "일")[d.dayOfWeek.value - 1]
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)) {
         Text("${d.monthValue}월 ${d.dayOfMonth}일 ($wk)" + if (isToday) " · 오늘" else "", style = T.Body.copy(fontWeight = FontWeight.SemiBold, color = if (isToday) C.Accent else C.Ink), modifier = Modifier.weight(1f))
@@ -150,7 +152,7 @@ private fun DayList(d: LocalDate, evs: List<CalEvent>, tds: List<com.adeccokorea
     }
     CardBox(Modifier.fillMaxWidth(), pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 8.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (evs.isEmpty() && tds.isEmpty()) Text("일정이 없어요", style = T.Small.copy(color = C.Faint), modifier = Modifier.padding(vertical = 6.dp))
+            if (evs.isEmpty() && tds.isEmpty() && done.isEmpty()) Text("일정이 없어요", style = T.Small.copy(color = C.Faint), modifier = Modifier.padding(vertical = 6.dp))
             evs.forEach { e ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).press { vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenUrl("https://calendar.google.com/"), act) }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (e.allDay) "종일" else Kt.ldt(e.start).let { "%02d:%02d".format(it.hour, it.minute) }, style = T.Small.copy(color = C.Sub), modifier = Modifier.width(48.dp))
@@ -167,6 +169,15 @@ private fun DayList(d: LocalDate, evs: List<CalEvent>, tds: List<com.adeccokorea
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (t.hasTime && t.due != null) Kt.ldt(t.due).let { "%02d:%02d".format(it.hour, it.minute) } else "할 일", style = T.Small.copy(color = C.Sub), modifier = Modifier.width(48.dp))
                     Text((if (t.done) "✓ " else "○ ") + t.title, style = T.Body.copy(color = if (t.done) C.Faint else C.Ink), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (done.isNotEmpty()) {
+                Text("이날 한 일", style = T.Tiny.copy(fontWeight = FontWeight.SemiBold, color = C.Sub), modifier = Modifier.padding(top = 6.dp))
+                done.forEach { t ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(Kt.ldt(t.doneAt ?: 0).let { "%02d:%02d".format(it.hour, it.minute) }, style = T.Small.copy(color = C.Sub), modifier = Modifier.width(48.dp))
+                        Text("✓ " + t.title, style = T.Body.copy(color = C.Sub), modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
