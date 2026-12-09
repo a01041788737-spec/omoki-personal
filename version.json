@@ -1,11 +1,11 @@
 {
- "version": "3.26.3",
- "notes": "PC: 일정 넣기·고치기·지우기·답장 초안이 끝나면 대화에도 '넣었어요 ✅ / 못 넣었어요' 결과를 남겨요 (휴대폰 대화에도 보여요)",
+ "version": "3.26.4",
+ "notes": "'방금 거 취소해줘'가 캘린더에 넣은 일정도 지워요 · 빠른 입력에서 한 일도 대화에서 되돌릴 수 있어요 (PC·휴대폰)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "8b121113bf2cfe89737ef38717d9391c941298cef9d1dbc61f61cdc525b98c5b"
+    "sha256": "12f63a910cabbd40aaeac1981f72df8d98f286935dd913b4846f2ff5d96b1031"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.26.3",
+  "version": "3.26.4",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "b8e04d2b5c13c281f7cb37b4ca6b13ea6721d31b15871df4f3e48aea7c2bd5fe"
+    "sha256": "531f46b57b28d22cb3fe8fb18a4717670abaadbe75de4b3233a852b471fbcd07"
    },
    {
     "path": "dmg/background.png",

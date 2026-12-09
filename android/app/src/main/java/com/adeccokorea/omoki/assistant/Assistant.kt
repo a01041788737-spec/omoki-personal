@@ -166,8 +166,11 @@ class Assistant(private val ctx: Context) {
 
     // ---------- 대화를 더 잘 알아듣기: 말투 다듬기 · 앞 대화 이어받기 · 여러 요청 · '혹시 이거요?' ----------
     private var lastTodo = ""; private var lastAt = 0L; private var lastAct: Match? = null
-    private class Snap(val at: Long, val label: String, val todos: List<Todo>, val memos: List<Memo>, val notes: List<Note>)
-    private var snap: Snap? = null
+    class Snap(val at: Long, val label: String, val todos: List<Todo>, val memos: List<Memo>, val notes: List<Note>, val events: MutableList<String> = mutableListOf())
+    private var snap: Snap?
+        get() = Shared.snap
+        set(v) { Shared.snap = v }
+    object Shared { @Volatile var snap: Snap? = null; @Volatile var pending: Any? = null; @Volatile var pendingAt = 0L }
     fun slashList(): List<SlashItem> = dict.slash
     private fun normText(t0: String): String { var t = t0; for ((r, v) in dict.normRx) t = try { r.replace(t, v) } catch (e: Exception) { t }; return t.replace(Regex("\\s+"), " ").trim() }
     private fun ctxText(t: String): String {
@@ -276,7 +279,12 @@ class Assistant(private val ctx: Context) {
         return sb.toString()
     }
     private class Plan(val text: String, val cmds: List<String>, val acts: List<JSONObject>, val reply: String, val ev: Map<String, com.adeccokorea.omoki.data.CalEvent>, val mail: Map<String, com.adeccokorea.omoki.data.Mail>)
-    private var pending: Plan? = null; private var pendingAt = 0L
+    private var pending: Plan?
+        get() = Shared.pending as? Plan
+        set(v) { Shared.pending = v }
+    private var pendingAt: Long
+        get() = Shared.pendingAt
+        set(v) { Shared.pendingAt = v }
     private fun yesNo(t0: String): Int {
         val t = t0.trim().replace(Regex("[.!~ㅎㅋ]+$"), "").trim()
         if (Regex("^(응|어|네|넵|예|ㅇㅇ|ㅇㅋ|오케이|ok|좋아|좋아요|그래|그래요|해|해줘|해 줘|해주세요|실행|진행|진행해|고고|ㄱㄱ|콜|맞아|부탁해)$", RegexOption.IGNORE_CASE).matches(t)) return 1
@@ -376,6 +384,7 @@ class Assistant(private val ctx: Context) {
                             val p = Kt.parseWhen(x.a)
                             if (p.hasTime && p.due != null && Store.s.account.signedIn) {
                                 val r = com.adeccokorea.omoki.data.Sync.addEvent(p.title, p.due, 60)
+                                if (r.ok) r.data.optString("id").takeIf { it.isNotEmpty() }?.let { snap?.events?.add(it) }
                                 if (r.ok) notes.add("· 📅 캘린더에 넣었어요: ${Kt.formatWhen(p.due, true)} ${p.title}") else { fail++; notes.add("· 캘린더에 못 넣었어요: ${r.error}") }
                                 continue
                             }
@@ -424,12 +433,15 @@ class Assistant(private val ctx: Context) {
         val ldt = if (t.length <= 10) java.time.LocalDate.parse(t).atStartOfDay() else java.time.LocalDateTime.parse(t.take(16), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
         ldt.atZone(java.time.ZoneId.systemDefault()).toInstant().toString()
     } catch (e: Exception) { null }
-    private fun undo(): Reply {
+    private suspend fun undo(): Reply {
         val u = snap
         if (u == null || System.currentTimeMillis() - u.at > 1800_000) return Reply("되돌릴 게 없어요. (말로 한 일만, 30분 안에 되돌릴 수 있어요)")
         snap = null
         Store.restore(u.todos, u.memos, u.notes)
-        return Reply("되돌렸어요 ↩ · ${u.label}", mood = "happy")
+        // 그때 캘린더에 넣은 일정도 지워요
+        var gone = 0
+        for (id in u.events) { val r = com.adeccokorea.omoki.data.Sync.act("evedit", JSONObject().put("id", id).put("del", 1)); if (r.ok) gone++ }
+        return Reply("되돌렸어요 ↩ · ${u.label}" + (if (gone > 0) "\n📅 캘린더에 넣은 일정 ${gone}개도 지웠어요" else ""), mood = "happy")
     }
 
     fun match(text: String): Match? {

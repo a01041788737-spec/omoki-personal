@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.26.3'
+$AppVersion = '3.26.4'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -788,8 +788,9 @@ function Ast-Undo {
     $Todos.Clear(); foreach ($x in $u.todos) { [void]$Todos.Add($x) }; Save-Todos
     $Memos.Clear(); foreach ($x in $u.memos) { [void]$Memos.Add($x) }; Save-Memos
     if ([string]$u.pad -ne [string]$script:PadText) { Save-Pad ([string]$u.pad) }
+    $ne = 0; foreach ($eid in @($u.events)) { if ($eid) { [void](Send-GasBody 'evedit' @{ id = [string]$eid; del = 1 } @{ title = ''; del = $true }); $ne++ } }
     Play-Chirp 'happy'
-    return (Ast-Say ('되돌렸어요 ↩ · ' + $u.label) 5)
+    return (Ast-Say ('되돌렸어요 ↩ · ' + $u.label + $(if ($ne) { "`n📅 캘린더에 넣은 일정 ${ne}개도 지우는 중이에요" } else { '' })) 5)
 }
 function Ast-Clean([string]$tx) {
     $tx = $tx.Trim() -replace '[?!.~ㅎㅋㅠㅜ]+$', ''
@@ -2143,6 +2144,8 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
             if (-not $err) {
                 Notify ("캘린더에 넣었어요!`n· {0} ({1})" -f $ctx.title, $ctx.label) 6; Play-Chirp 'done'
                 Chat-Add $false ("✅ 캘린더에 넣었어요 · {0} ({1})" -f $ctx.title, $ctx.label)
+                # '방금 거 취소해줘' 로 이 일정도 지울 수 있게
+                if ($ctx.snapAt -and $AstCtx.undo -and $AstCtx.undo.at -eq $ctx.snapAt -and $r.data.id) { if (-not $AstCtx.undo.events) { $AstCtx.undo.events = New-Object System.Collections.ArrayList }; [void]$AstCtx.undo.events.Add([string]$r.data.id) }
                 $S.nextSync = Get-Date; $CalCache.Clear()
             } else { Notify ("일정을 못 넣었어요.`n" + $err) 8; Play-Chirp 'oops'; Chat-Add $false ("⚠️ 일정을 못 넣었어요 · " + $err); Write-Log "일정 넣기 실패: $err" }
         }
@@ -2207,7 +2210,7 @@ function Add-CalendarEvent([string]$title, [datetime]$start, [int]$minutes, [boo
         $label = Format-When $start $true
     }
     if ($location) { $p.location = $location }
-    if (Send-Gas 'add' $p @{ title = $title; label = $label }) { $UI.adding = $true; return '캘린더에 넣는 중이에요...' }
+    if (Send-Gas 'add' $p @{ title = $title; label = $label; snapAt = $(if ($AstCtx.undo) { $AstCtx.undo.at } else { $null }) }) { $UI.adding = $true; return '캘린더에 넣는 중이에요...' }
     return '요청을 보내지 못했어요.'
 }
 
