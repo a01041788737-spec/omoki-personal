@@ -1,11 +1,11 @@
 {
- "version": "3.15.0",
- "notes": "개인용 저장소로 이사, 메모장 접기 위치·크기 고침",
+ "version": "3.15.1",
+ "notes": "수첩·메모장이 오목이 창으로 뜨도록 WebView2 포함",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "107a54d340e3a6b625523ea8a7fa218c77e3bf37fc3cb06181518772e77e44a0"
+    "sha256": "f0a8949cdd19ade60b1b3ff57369c85f6384505267bd76b20a832ebdb5ffcef8"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.15.0",
+  "version": "3.15.1",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "8effb955f195345405c0cf4d0fb35f65165b59f444ad1a5fd9ff1ca9194fde29"
+    "sha256": "fd81c059718aeb990462ccbf0282b57d9488a7213420e8cc637d3182b6fa7697"
    },
    {
     "path": "dmg/background.png",

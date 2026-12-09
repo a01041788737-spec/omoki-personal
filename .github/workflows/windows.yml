@@ -30,6 +30,24 @@ jobs:
           if (-not (Test-Path installer\Korean.isl)) { Copy-Item (Join-Path (Split-Path $iscc) 'Default.isl') installer\Korean.isl }
           "ISCC=$iscc" | Out-File -Append $env:GITHUB_ENV
 
+      - name: WebView2 라이브러리 넣기 (수첩·메모장을 오목이 창으로 띄우는 데 필요)
+        shell: pwsh
+        run: |
+          $ok = $false
+          foreach ($u in @('https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40', 'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2')) {
+            try { Invoke-WebRequest $u -OutFile wv.zip; $ok = $true; break } catch { Write-Host "받기 실패: $u" }
+          }
+          if (-not $ok) { throw 'WebView2 패키지를 받지 못했어요' }
+          Expand-Archive wv.zip wvpkg -Force
+          $lib = 'windows\lib'; New-Item -ItemType Directory $lib -Force | Out-Null
+          $net = Get-ChildItem wvpkg\lib -Directory | Where-Object { $_.Name -match '^net4' } | Sort-Object Name -Descending | Select-Object -First 1
+          Copy-Item (Join-Path $net.FullName 'Microsoft.Web.WebView2.Core.dll'), (Join-Path $net.FullName 'Microsoft.Web.WebView2.WinForms.dll') $lib
+          foreach ($a in 'win-x64', 'win-x86', 'win-arm64') {
+            $src = "wvpkg\runtimes\$a\native\WebView2Loader.dll"
+            if (Test-Path $src) { $d = "$lib\runtimes\$a\native"; New-Item -ItemType Directory $d -Force | Out-Null; Copy-Item $src $d }
+          }
+          Get-ChildItem $lib -Recurse -File | Format-Table FullName, Length
+
       - name: 설치 파일 만들기
         shell: pwsh
         run: |
