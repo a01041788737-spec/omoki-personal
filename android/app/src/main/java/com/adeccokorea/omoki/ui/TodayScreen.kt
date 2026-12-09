@@ -166,6 +166,8 @@ fun TodayScreen(st: AppState, vm: AppVm) {
                 }
             }
         }
+        VoiceBar(MicBus.voice, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        MicBus.voice?.let { v -> LaunchedEffect(v.heard) { if (v.listening && v.heard.isNotEmpty()) input = v.heard }; LaunchedEffect(v.listening) { if (!v.listening && input == v.heard) input = "" } }
         InputBar(input, { input = it }, onSend = { vm.quick(input, act); input = "" }, onMic = { MicBus.request?.invoke() },
             hint = "오목이에게 말하기 · 내일 3시 회의…", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     }
@@ -226,4 +228,4 @@ private fun FocusCard(until: Long, total: Int, now: Long, onStop: () -> Unit) {
 }
 
 /** 마이크 버튼 → MainActivity 의 음성 인식 */
-object MicBus { var request: (() -> Unit)? = null }
+object MicBus { var request: (() -> Unit)? = null; var voice by androidx.compose.runtime.mutableStateOf<VoiceInput?>(null) }

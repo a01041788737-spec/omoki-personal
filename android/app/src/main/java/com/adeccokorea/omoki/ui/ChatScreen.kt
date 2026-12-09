@@ -99,6 +99,8 @@ fun ChatScreen(st: AppState, vm: AppVm) {
             Pill("/ 명령 목록", color = C.AccentSoft, textColor = C.Accent, border = C.AccentSoft) { input = "/" }
             Suggest.forEach { s -> Pill(s) { vm.send(s, act) } }
         }
+        VoiceBar(MicBus.voice, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        MicBus.voice?.let { v -> LaunchedEffect(v.heard) { if (v.listening && v.heard.isNotEmpty()) input = v.heard }; LaunchedEffect(v.listening) { if (!v.listening && input == v.heard) input = "" } }
         InputBar(input, { input = it }, onSend = { if (slashItems.isNotEmpty()) pick(slashItems[0]) else { vm.send(input, act); input = "" } }, onMic = { MicBus.request?.invoke() },
             hint = "오목이에게 말하기 · / 명령 목록",
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp))

@@ -1,11 +1,11 @@
 {
- "version": "3.25.1",
- "notes": "휴대폰 빠른 입력에서 바로 음성 인식 (앱·구글 창 없이, 말하는 글자가 실시간으로) · 화면 위 오목이 길게 누르기 > 🎤 말로 하기",
+ "version": "3.25.2",
+ "notes": "앱 안 대화·오늘 화면 마이크도 구글 창 없이 바로 듣기 (말하는 글자 실시간 표시)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "e61b581b2e21f7d289804dee5e00e428f4ed22edc8a848d4d05a01af9b738cbb"
+    "sha256": "ecdddc35e40777f0f7bf512986c7784012244406ddfce90d7251af2e867c48f9"
    },
    {
     "path": "README.txt",
@@ -474,7 +474,7 @@
   ]
  },
  "mac": {
-  "version": "3.25.1",
+  "version": "3.25.2",
   "shell": 11,
   "res": [
    {
@@ -637,7 +637,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "969db38cec39234976bc9534050e775072dbbea72485690a61eca63fe4983d39"
+    "sha256": "53eb47bceb9868c7d4b5eff05d4ef67bae89ced97fae80b7b99c625153498bcc"
    },
    {
     "path": "dmg/background.png",

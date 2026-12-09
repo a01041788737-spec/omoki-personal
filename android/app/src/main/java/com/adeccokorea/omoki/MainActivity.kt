@@ -79,20 +79,15 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val vm: AppVm by viewModels()
 
-    private val speech = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val t = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!t.isNullOrBlank()) { vm.send(t, this); vm.tab = "chat" }
-    }
+    // 화면 안에서 바로 듣기 (구글 음성 창 없이)
+    private val voice = com.adeccokorea.omoki.ui.VoiceInput(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(0x00000000, 0x00000000), navigationBarStyle = SystemBarStyle.light(0x00000000, 0x00000000))
-        MicBus.request = {
-            val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR").putExtra(RecognizerIntent.EXTRA_PROMPT, "오목이에게 말해 주세요")
-            try { speech.launch(i) } catch (e: Exception) { vm.toast = "이 휴대폰은 음성 입력을 쓸 수 없어요." }
-        }
+        MicBus.voice = voice
+        MicBus.request = { voice.toggle { t -> vm.send(t, this); vm.tab = "chat" } }
         handle(intent)
         if (Build.VERSION.SDK_INT >= 33 && !Store.prefBool("askedNotif", false)) {
             Store.setPref("askedNotif", true)
@@ -118,6 +113,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handle(intent) }
+
+    override fun onPause() { super.onPause(); if (voice.listening) voice.stop() }
 
     override fun onResume() {
         super.onResume()
