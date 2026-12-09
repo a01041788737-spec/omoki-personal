@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.18.1'
+$AppVersion = '3.18.2'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1877,7 +1877,8 @@ function Open-LoginWindow([string]$id, [bool]$browser = $false) {
         $S.syncing = $false; $S.syncError = $null; $S.nextSync = (Get-Date).AddSeconds(20)
         return @{ ok = $true; message = '브라우저에서 내 구글 계정으로 로그인해 주세요' }
     }
-    $Cfg.linkMode = ''
+    $Cfg.linkMode = ''; $Login.chrome = $false
+    $Bridge.session = [guid]::NewGuid().ToString('N')   # 예전 크롬 도우미 창은 더 이상 일을 못 받고 닫혀요
     $old = [OmokiWin]::EnterPerMonitor()   # 수첩과 같은 DPI 문맥에서 만들어야 화면이 그려져요
     try {
         $fx = New-Object System.Windows.Forms.Form
@@ -2316,7 +2317,8 @@ function Pump-Server {
             $ns = $k.c.GetStream()
             if ($k.hold) {
                 $Bridge.lastSeen = Get-Date
-                $cmd = Pop-BridgeCmd
+                # 크롬 연결 방식이 아니면 남아 있던 크롬 도우미는 일을 받지 않고 닫혀요
+                $cmd = if ([string]$Cfg.linkMode -ne 'chrome' -and $Bridge.wv) { @{ cmd = 'close' } } else { Pop-BridgeCmd }
                 if ($cmd) { Send-Resp $ns (Json-Resp $cmd); $done = $true }
                 elseif (((Get-Date) - $k.holdAt).TotalSeconds -gt 20) { Send-Resp $ns (Json-Resp @{ cmd = $null }); $done = $true }
                 if ($done) { try { $k.c.Close() } catch {}; [void]$Srv.conns.Remove($k) }
@@ -2495,6 +2497,8 @@ function Invoke-Api([string]$path, $j) {
         }
         '/api/bridge/wait' {
             if ([string]$j.s -ne $Bridge.session) { return @{ cmd = 'close' } }
+            # 오목이 안의 연결 브라우저로 바꿨는데 예전 크롬 도우미 창이 남아 있으면 → 닫기 (크롬의 회사 계정으로 불러서 연결이 자꾸 끊기던 원인)
+            if ([string]$Cfg.linkMode -ne 'chrome' -and (Ensure-WvBridge)) { return @{ cmd = 'close' } }
             $Bridge.lastSeen = Get-Date
             $cmd = Pop-BridgeCmd
             if ($cmd) { return $cmd }

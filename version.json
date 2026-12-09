@@ -1,11 +1,11 @@
 {
- "version": "3.18.1",
- "notes": "로그인 창이 회사 계정으로 열려 '파일을 열 수 없습니다'가 뜨던 문제 고침",
+ "version": "3.18.2",
+ "notes": "로그인해도 연결이 자꾸 끊기던 문제 고침 (남아 있던 크롬 연결 도우미가 회사 계정으로 요청을 가로채던 문제)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "96fdfa7c57b05a2b4276474dba6660e80357f63673383b38979ecb9ced7eba02"
+    "sha256": "71b561da06fd504be2041eb87e80f4371548e5b9646c281bd407d083d9d918f9"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.18.1",
+  "version": "3.18.2",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "7f153dc1e2d40af38afe009eb0a0ada0ed5896edd6df1868cb2d120f857b7268"
+    "sha256": "8fc1c65f6ef13f8ef573d59100eb183cf5a66aa7e94a6e6cba1dd22e7a0af51b"
    },
    {
     "path": "dmg/background.png",
