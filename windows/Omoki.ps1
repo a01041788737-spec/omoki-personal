@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.15.1'
+$AppVersion = '3.16.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -84,6 +84,7 @@ $Cfg = @{
     city = '서울'; geoCity = ''; lat = $null; lon = $null; weatherOn = $true
     pcAlert = $true; diskWarnDate = ''; clipHistory = $true; snipPaste = $true; backupAt = ''
     autoUpdate = $true; lastVersion = ''; updateNotes = ''; updateFrom = ''; onboarded = $false
+    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0
 }
 if (Test-Path $SettingsFile) {
     try {
@@ -2415,6 +2416,7 @@ function Get-UiState([string]$mode) {
         ok = $true
         dateLabel = ('{0}월 {1}일 {2}요일' -f $now.Month, $now.Day, $WeekKo[[int]$now.DayOfWeek])
         today = $today.ToString('yyyy-MM-dd', $Inv)
+        ai = @{ on = [bool]$Cfg.aiOn; hasKey = [bool](Test-Path $AiKeyFile); limit = [int]$Cfg.aiLimit; used = $(if ($Cfg.aiDay -eq (Get-Date).ToString('yyyy-MM-dd')) { [int]$Cfg.aiCount } else { 0 }); busy = [bool]$AI.task }
         gas = @{ ready = [bool](Test-GasReady); url = [string]$Cfg.gasUrl; syncing = [bool]$S.syncing; needAuth = [bool]$Bridge.loginWarned
                  account = [string]$Cfg.account; accountName = [string]$Cfg.accountName; accountEmail = [string]$Cfg.accountEmail; loginOpen = [bool]($null -ne $Login.form -and -not $Login.done); loginErr = $(if ($Login.err) { $Login.err.Substring(10) } else { '' })
                  error = $(if ($S.syncError) { [string]$S.syncError } else { $null })
@@ -2519,6 +2521,9 @@ function Invoke-Api([string]$path, $j) {
             $text = ([string]$j.text).Trim()
             if (-not $text) { return @{ ok = $false } }
             $kind = [string]$j.kind
+            if ($j.auto -and $kind -eq 'todo' -and -not (Get-QuickAction $text) -and (Ai-Wants $text)) {
+                if (Start-AiAsk $text) { return @{ ok = $true; message = '오목이가 Claude 에게 물어보는 중…'; ai = $true } }
+            }
             if ($kind -notin @('todo','event','memo')) {
                 $a = Get-QuickAction $text
                 if ($a) { $r = Run-QuickAction $a $true; return @{ ok = (-not $r.fail); message = [string]$r.message } }
@@ -2621,6 +2626,9 @@ function Invoke-Api([string]$path, $j) {
         }
         '/api/settings' {
             $msg = $null
+            if ($null -ne $j.aiKey) { try { Set-AiKey ([string]$j.aiKey); $msg = $(if (([string]$j.aiKey).Trim()) { 'Claude API 키를 저장했어요' } else { 'Claude API 키를 지웠어요' }) } catch { Write-Log "AI 키 저장 실패: $_"; return @{ ok = $false; error = '키를 저장하지 못했어요' } } }
+            if ($null -ne $j.aiOn) { $Cfg.aiOn = [bool]$j.aiOn; $msg = $(if ($Cfg.aiOn) { 'Claude 연결을 켰어요' } else { 'Claude 연결을 껐어요' }) }
+            if ($null -ne $j.aiLimit) { $Cfg.aiLimit = [Math]::Max(10, [Math]::Min(5000, [int]$j.aiLimit)); $msg = '저장했어요' }
             foreach ($k in @('leadMin','syncMin')) {
                 if ($null -ne $j.$k) { $v = [int]$j.$k; if ($k -eq 'leadMin') { $v = [Math]::Max(1, [Math]::Min(120, $v)) } else { $v = [Math]::Max(1, [Math]::Min(60, $v)) }; $Cfg[$k] = $v; $msg = '저장했어요' }
             }
@@ -4021,11 +4029,115 @@ function Update-QPreview {
     }
     if (-not $text) { $qPreview.Text = ''; $qPreview.ForeColor = $qMuted; return }
     if ($kind -eq 'memo') { $qPreview.Text = '메모로 저장해요'; $qPreview.ForeColor = $qMuted; return }
+    if (-not $Q.kind -and $kind -eq 'todo' -and (Ai-Wants $text)) { $qPreview.Text = '✨ Claude 에게 물어볼게요'; $qPreview.ForeColor = $qAccent; if ($Q.closeAt -eq [datetime]::MinValue) { $qFoot.ForeColor = $qMuted; $qFoot.Text = 'Enter: 물어보기 · 할 일로 넣으려면 위에서 [할 일] 선택' }; return }
     $qPreview.ForeColor = $qAccent
     if ($kind -eq 'event') { $when = Format-When $p.due $p.hasTime; $qPreview.Text = if ($when) { "$when · $($p.title)" } else { $p.title } }
     else { $qPreview.Text = Get-TodoPreview $text }
 }
 $qText.add_TextChanged({ Update-QPreview; $Q.idleAt = (Get-Date).AddSeconds(90); try { Update-Slash } catch { Write-Log "명령 목록 오류: $_" } })
+
+# ---------- Claude 연결: 규칙으로 못 알아들은 말을 Claude 가 오목이 명령으로 바꾸거나 직접 답해요 ----------
+# 키는 이 PC 의 이 사용자만 풀 수 있게(DPAPI) %APPDATA%\Omoki\ai.key 에만 저장해요
+$AiKeyFile = Join-Path $DataDir 'ai.key'
+$AI = @{ task = $null; client = $null; text = ''; at = $null; last = '' }
+function Get-AiKey {
+    try {
+        if (Test-Path $AiKeyFile) {
+            Add-Type -AssemblyName System.Security
+            $b = [System.IO.File]::ReadAllBytes($AiKeyFile)
+            return [System.Text.Encoding]::UTF8.GetString([System.Security.Cryptography.ProtectedData]::Unprotect($b, $null, 'CurrentUser'))
+        }
+    } catch { Write-Log "AI 키 읽기 실패: $_" }
+    return ''
+}
+function Set-AiKey([string]$k) {
+    $k = $k.Trim()
+    if (-not $k) { Remove-Item $AiKeyFile -Force -ErrorAction SilentlyContinue; return }
+    Add-Type -AssemblyName System.Security
+    [System.IO.File]::WriteAllBytes($AiKeyFile, [System.Security.Cryptography.ProtectedData]::Protect([System.Text.Encoding]::UTF8.GetBytes($k), $null, 'CurrentUser'))
+}
+function Test-AiOn { return ([bool]$Cfg.aiOn -and (Test-Path $AiKeyFile)) }
+# 할 일로 바로 넣을 짧은 메모 말고, 부탁·질문처럼 보이는 말만 Claude 에게 물어봐요
+function Ai-Wants([string]$t) {
+    if (-not (Test-AiOn) -or $t.StartsWith('/') -or $t.StartsWith('=')) { return $false }
+    return ($t -match '(\?|？|줘|줄래|주세요|주라|해봐|할까|하자|할래|알려|어때|어떡|뭐야|뭐지|뭘까|있어|없어|있나|나요|까요|어요|에요|세요|니|냐)\s*[.!~]*$' -or $t -match '^(왜|어떻게|무슨|뭐|언제|어디|누가|얼마)' -or $t.Length -ge 30)
+}
+function Ai-Context {
+    $now = Get-Date; $ls = @()
+    $ls += ('- 지금: {0} ({1}) {2}' -f $now.ToString('yyyy-MM-dd'), $WeekKo[[int]$now.DayOfWeek], $now.ToString('HH:mm'))
+    $tds = @($Todos | Where-Object { -not $_.done } | Select-Object -First 25)
+    if ($tds.Count) {
+        $ls += '- 남은 할 일:'
+        foreach ($t in $tds) { $ls += ('  · ' + [string]$t.title + $(if ($t.due) { ' (마감 ' + ([string]$t.due).Substring(0, [Math]::Min(16, ([string]$t.due).Length)).Replace('T', ' ') + ')' } else { '' }) + $(if ($t.pri -or $t.important) { ' ★' } else { '' })) }
+    } else { $ls += '- 남은 할 일: 없음' }
+    if (Test-GasReady) {
+        $evs = @($S.events | Where-Object { $_ -and $_.start -lt $now.Date.AddDays(2) -and $_.end -gt $now } | Select-Object -First 12)
+        if ($evs.Count) { $ls += '- 오늘·내일 일정:'; foreach ($e in $evs) { $ls += ('  · ' + $e.start.ToString('M/d HH:mm') + ' ' + [string]$e.title) } }
+        if ($S.unread -gt 0) { $ls += ('- 안 읽은 메일 {0}통' -f $S.unread) }
+    } else { $ls += '- 캘린더·메일: 연결 안 됨' }
+    return ($ls -join "`n")
+}
+function Start-AiAsk([string]$text) {
+    if ($AI.task) { Show-Bubble '앞의 질문을 아직 생각하고 있어요…' 3; return $true }
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    if ($Cfg.aiDay -ne $today) { $Cfg.aiDay = $today; $Cfg.aiCount = 0 }
+    if ([int]$Cfg.aiCount -ge [int]$Cfg.aiLimit) { Show-Bubble "오늘 Claude 사용 한도($($Cfg.aiLimit)번)를 다 썼어요.`n설정에서 늘릴 수 있어요." 6; return $false }
+    $key = Get-AiKey; if (-not $key) { return $false }
+    $ax = Get-Ast
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        Add-Type -AssemblyName System.Net.Http
+        if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(30) }
+        $body = @{ model = [string]$ax.ai.model; max_tokens = 700; system = ([string]$ax.ai.system + "`n`n지금 상황:`n" + (Ai-Context))
+                   messages = @(@{ role = 'user'; content = $text }) } | ConvertTo-Json -Depth 6 -Compress
+        $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, 'https://api.anthropic.com/v1/messages')
+        [void]$req.Headers.Add('x-api-key', $key); [void]$req.Headers.Add('anthropic-version', '2023-06-01')
+        $req.Content = New-Object System.Net.Http.StringContent($body, [System.Text.Encoding]::UTF8, 'application/json')
+        $AI.task = $AI.client.SendAsync($req); $AI.text = $text; $AI.at = Get-Date
+        $Cfg.aiCount = [int]$Cfg.aiCount + 1; Save-Settings
+        Wake-Up; Show-Bubble '오목이가 생각 중… 🤔' 30
+        return $true
+    } catch { Write-Log "Claude 요청 실패: $_"; $AI.task = $null; return $false }
+}
+function Get-AiJson([string]$t) {
+    $i1 = $t.IndexOf('{'); $i2 = $t.LastIndexOf('}')
+    if ($i1 -lt 0 -or $i2 -le $i1) { return $null }
+    try { return ($t.Substring($i1, $i2 - $i1 + 1) | ConvertFrom-Json) } catch { return $null }
+}
+function Tick-Ai {
+    $tk = $AI.task; if (-not $tk) { return }
+    if (-not $tk.IsCompleted) { if (((Get-Date) - $AI.at).TotalSeconds -gt 35) { $AI.task = $null; Show-Bubble 'Claude 가 대답이 없어요. 잠시 뒤 다시 해 주세요.' 5 }; return }
+    $AI.task = $null
+    $code = 0; $raw = ''
+    try { $resp = $tk.Result; $code = [int]$resp.StatusCode; $raw = $resp.Content.ReadAsStringAsync().Result } catch { Write-Log "Claude 응답 오류: $_"; Play-Chirp 'oops'; Show-Bubble '인터넷 연결을 확인해 주세요.' 5; return }
+    if ($code -ne 200) {
+        $msg = switch ($code) { 401 { 'Claude API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.' } 429 { 'Claude 사용량이 많아 잠시 쉬어야 해요.' } 529 { 'Claude 가 지금 바빠요. 잠시 뒤 다시 해 주세요.' } default { "Claude 연결 오류 ($code)" } }
+        if ($code -eq 400 -and $raw -match 'credit') { $msg = 'Claude API 크레딧이 부족해요. 콘솔에서 충전해 주세요.' }
+        Write-Log "Claude HTTP $code $($raw.Substring(0, [Math]::Min(300, $raw.Length)))"; Play-Chirp 'oops'; Show-Bubble $msg 7; return
+    }
+    $txt = ''; try { $o = $raw | ConvertFrom-Json; $txt = (@($o.content | Where-Object { $_.type -eq 'text' }) | ForEach-Object { $_.text }) -join '' } catch { }
+    $j = Get-AiJson $txt
+    if (-not $j) { Wake-Up; Show-Bubble $(if ($txt) { $txt.Trim() } else { '음… 잘 모르겠어요.' }) 12; return }
+    $cmds = @($j.commands | Where-Object { $_ } | Select-Object -First 6)
+    $outs = @(); $fail = 0
+    if ($cmds.Count) {
+        Ast-Snap ('Claude: ' + $AI.text)
+        foreach ($c in $cmds) {
+            $c = [string]$c; $a = $null
+            try { $a = Get-QuickAction $c } catch { }
+            if (-not $a) { $fail++; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
+            try { $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }; if ($r.fail) { $fail++ } } catch { $fail++; Write-Log "Claude 명령 실행 오류: $c $_" }
+            $outs += $c
+        }
+    }
+    $AI.last = $AI.text
+    $reply = [string]$j.reply
+    if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
+    if ($cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
+    Play-Chirp $(if ($fail) { 'oops' } else { 'happy' }); Wake-Up
+    Show-Bubble $reply.Trim() $(if ($cmds.Count) { 8 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) })
+    Start-Alert 30
+}
 
 function Submit-Quick {
     $text = $qText.Text.Trim()
@@ -4043,7 +4155,8 @@ function Submit-Quick {
     }
     $kind = $Q.kind
     if (-not $kind) { $kind = Guess-Kind $text (Parse-When $text) }
-    $r = Invoke-Api '/api/quick' ([pscustomobject]@{ text = $text; kind = $kind })
+    $r = Invoke-Api '/api/quick' ([pscustomobject]@{ text = $text; kind = $kind; auto = (-not $Q.kind) })
+    if ($r.ai) { $qText.Clear(); $Q.kind = $null; Hide-Quick; return }
     $qText.Clear(); $Q.kind = $null; Update-QPreview
     if ($r.form) {
         $UI.prefill = $r.form; Open-Notebook 'event'
@@ -5209,6 +5322,7 @@ function Show-UpdatedNote {
 # ================= 매 프레임 =================
 function On-Tick {
     $S.tick++
+    if ($AI.task) { try { Tick-Ai } catch { $AI.task = $null; Write-Log "Claude 처리 오류: $_" } }
     if ($S.home -or $S.state -eq 'gohome') { Tick-Home } else { Move-Bird; Tick-Home }
 
     if ($bubble.Visible) {

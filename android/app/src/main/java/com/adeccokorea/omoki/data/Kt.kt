@@ -12,6 +12,7 @@ import kotlin.math.round
 
 /** 날짜·시간 도우미와 한국어 날짜 알아듣기 (PC 오목이 core.js 와 같은 규칙) */
 object Kt {
+    fun todayKey(): String = LocalDate.now().toString()
     val WK = listOf("일", "월", "화", "수", "목", "금", "토")
     private val WI = mapOf("일" to 0, "월" to 1, "화" to 2, "수" to 3, "목" to 4, "금" to 5, "토" to 6)
     val zone: ZoneId get() = ZoneId.systemDefault()

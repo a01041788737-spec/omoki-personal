@@ -838,6 +838,12 @@ function renderSet(){
       <details class="note"><summary>고급: 연결 주소</summary>
       <div class="field" style="margin-top:6px"><input id="gasUrl" placeholder="https://script.google.com/.../exec" value="${esc(S.gas.url)}"></div>
       <button class="btn" data-act="connect" style="align-self:flex-start;margin-top:6px">주소 저장</button></details></div></div>
+      ${S.ai ? `<div class="section"><div class="sec-head"><h2>Claude 연결</h2></div><div class="form">
+      <div class="status-line ${S.ai.hasKey && S.ai.on ? 'ok' : ''}">${S.ai.hasKey ? (S.ai.on ? `켜짐 · 오늘 ${S.ai.used}/${S.ai.limit}번 사용` : '꺼져 있어요') : 'API 키를 넣으면 켜져요'}</div>
+      <div class="note">오목이가 정해진 말로 못 알아들은 부탁·질문만 Claude 에게 물어봐요. 할 일·일정 이름과 지금 시각을 같이 보내고, 메모 내용은 보내지 않아요. 키는 이 PC 에만 암호화해서 저장돼요.</div>
+      <div class="field"><label for="aiKey">API 키</label><input id="aiKey" type="password" autocomplete="off" placeholder="${S.ai.hasKey ? '저장됨 · 바꾸려면 새 키 입력' : 'sk-ant-...'}"></div>
+      <div class="two"><div class="field"><label for="aiLimit">하루 최대 횟수</label><input id="aiLimit" type="number" min="10" max="5000" value="${S.ai.limit}"></div><div></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="aiSave">저장</button><button class="btn" data-act="aiToggle">${S.ai.on ? '끄기' : '켜기'}</button>${S.ai.hasKey ? '<button class="btn" data-act="aiDel">키 지우기</button>' : ''}</div></div></div>` : ''}
       <div class="section"><div class="sec-head"><h2>알림</h2></div><div class="form">
       <div class="two"><div class="field"><label for="lead">일정 알림 (분 전)</label><input id="lead" type="number" min="1" max="120" value="${S.settings.leadMin}"></div>
       <div class="field"><label for="syncMin">확인 주기 (분)</label><input id="syncMin" type="number" min="1" max="60" value="${S.settings.syncMin}"></div></div>
@@ -945,7 +951,7 @@ async function updatePreview(){
 function paintSeg(){ const k = kindOverride || suggested; document.querySelectorAll('#kindSeg button').forEach(b => b.classList.toggle('on', b.dataset.kind === k)); }
 async function submitQuick(){
   const text = $('q').value.trim(); if (!text) return;
-  const r = await api('/api/quick', {text, kind: kindOverride || suggested});
+  const r = await api('/api/quick', {text, kind: kindOverride || suggested, auto: !kindOverride});
   if (!r) return;
   cancelAuto();
   $('q').value = ''; kindOverride = null; updatePreview();
@@ -1138,6 +1144,9 @@ document.addEventListener('click', async e => {
       const url = $('gasUrl').value.trim();
       r = await api('/api/settings', {gasUrl: url}); break;
     }
+    case 'aiSave': { const body = {aiLimit: +$('aiLimit').value}; const k = $('aiKey').value.trim(); if (k) body.aiKey = k; r = await api('/api/settings', body); formBuilt = null; break; }
+    case 'aiToggle': r = await api('/api/settings', {aiOn: !S.ai.on}); formBuilt = null; break;
+    case 'aiDel': if (!(await ask('Claude API 키를 지울까요?', '이 PC 에서만 지워져요.', '지우기'))) return; r = await api('/api/settings', {aiKey: ''}); formBuilt = null; break;
     case 'saveNum': r = await api('/api/settings', {leadMin: +$('lead').value, syncMin: +$('syncMin').value}); break;
     case 'sw': { const k = el.dataset.key; r = await api('/api/settings', {[k]: !S.settings[k]}); break; }
     case 'saveSet': {

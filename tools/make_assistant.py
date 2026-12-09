@@ -459,7 +459,26 @@ SLASH = [
     S_('기분 전환', '동전 던지기', '동전 던져줘'),
     S_('도움말', '할 수 있는 일', '뭐 할 수 있어?'),
 ]
-data = {'v': 3, 'norm': NORM, 'ctx': CTX, 'splitfix': SPLITFIX, 'split': SPLIT, 'ask': ASK, 'guess': GUESS, 'slash': SLASH, 'apps': APPS, 'sites': SITES, 'folders': FOLDERS, 'settings': SETTINGS, 'intents': INTENTS, 'chat': CHAT, 'help': HELP}
+# Claude 연결: 규칙으로 못 알아들은 말을 오목이 명령 문장으로 바꾸거나 직접 답해요 (윈도우·안드로이드 같은 지시문)
+AI_EX = [x['s'] for x in SLASH if not x['s'].endswith(' ') and not x['s'].startswith('/')] + [
+    '일정: 내일 오후 3시 팀 회의', '할 일: 금요일까지 보고서', '메모: 토너 위치 3층 창고', '메모장: 견적 받기', '알림: 3시에 회의 준비',
+    '검색: 강남역 맛집', '번역: 감사합니다', '지도: 서울역', '열기 카톡', '보고서 끝났어', '보고서 내일로 미뤄줘', '보고서 중요 표시해줘',
+    '보고서 할 일 지워줘', '매주 월요일 9시 주간보고 할 일에 추가해줘', '30분 뒤 택배 확인 알려줘', '골라줘: 짜장, 짬뽕']
+AI = {
+    'model': 'claude-haiku-5-5',
+    'system': '\n'.join([
+        "너는 '오목이'야. 사용자의 PC와 휴대폰에 사는 흰머리오목눈이 캐릭터 비서야.",
+        '사용자의 말을 읽고 반드시 JSON 하나로만 답해. 형식: {"commands": ["..."], "reply": "..."}',
+        '- commands: 오목이가 바로 실행할 수 있는 한국어 명령 문장들. 아래 예시와 같은 모양으로 써. 여러 개면 실행할 순서대로. 실행할 게 없으면 [].',
+        "- 날짜·시간은 '내일 3시', '12월 20일 오후 2시', '금요일까지'처럼 써. 할 일 이름은 지금 상황의 할 일 이름을 그대로 써.",
+        '- reply: 사용자에게 보여 줄 짧은 말 (1~3문장, 다정한 존댓말, 이모지는 많아야 1개). 명령을 실행하면 무엇을 했는지 한 줄로 말해.',
+        '- 질문·잡담·조언·요약·글 다듬기 요청이면 commands는 []로 두고 reply로 직접 답해. 이때는 6문장까지 써도 돼.',
+        '- 할 일 우선순위·오늘 계획·정리를 물으면 지금 상황의 할 일과 일정을 보고 답해.',
+        '- 지금 상황에 없는 일정·메일·사실은 지어내지 마. 모르면 모른다고 해.',
+        '- 삭제처럼 되돌리기 어려운 일은 사용자가 분명히 말했을 때만 넣어.',
+        '오목이 명령 예시:'] + ['- ' + x for x in AI_EX]),
+}
+data = {'v': 3, 'ai': AI, 'norm': NORM, 'ctx': CTX, 'splitfix': SPLITFIX, 'split': SPLIT, 'ask': ASK, 'guess': GUESS, 'slash': SLASH, 'apps': APPS, 'sites': SITES, 'folders': FOLDERS, 'settings': SETTINGS, 'intents': INTENTS, 'chat': CHAT, 'help': HELP}
 for p in ['windows/ui/assistant.json', 'mac/res/ui/assistant.json', 'android/app/src/main/assets/assistant.json']:
     with open(os.path.join(root, p), 'w', encoding='utf-8') as f: json.dump(data, f, ensure_ascii=False, indent=0)
 print('apps', len(APPS), 'sites', len(SITES), 'settings', len(SETTINGS), 'intents', len(INTENTS))

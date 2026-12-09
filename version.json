@@ -1,11 +1,11 @@
 {
- "version": "3.15.1",
- "notes": "수첩·메모장이 오목이 창으로 뜨도록 WebView2 포함",
+ "version": "3.16.0",
+ "notes": "Claude 연결: 못 알아들은 부탁·질문을 Claude 가 처리 (설정에서 API 키 입력)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "f0a8949cdd19ade60b1b3ff57369c85f6384505267bd76b20a832ebdb5ffcef8"
+    "sha256": "f481844e25eff17845f081a02b3b2c1dd496c2e2e16e28ead9a97c3beb52603d"
    },
    {
     "path": "README.txt",
@@ -177,16 +177,16 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
    },
    {
     "path": "ui/index.html",
-    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
    }
   ]
  },
  "mac": {
-  "version": "3.15.1",
+  "version": "3.16.0",
   "shell": 11,
   "res": [
    {
@@ -331,11 +331,11 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
    },
    {
     "path": "ui/index.html",
-    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "fd81c059718aeb990462ccbf0282b57d9488a7213420e8cc637d3182b6fa7697"
+    "sha256": "48db5ba7b36657849c691489598f13b3f4353726d4da2ebfb365aa9b172b2800"
    },
    {
     "path": "dmg/background.png",
@@ -549,11 +549,11 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
    },
    {
     "path": "res/webapp_url.txt",

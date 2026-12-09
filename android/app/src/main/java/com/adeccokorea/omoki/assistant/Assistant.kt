@@ -48,7 +48,7 @@ class Assistant(private val ctx: Context) {
     private data class Intent0(val id: String, val rx: Regex?, val op: String, val label: String, val a: Int, val n: Int, val x: Int, val u: Int)
     private class Dict(val apps: JSONArray, val sites: JSONArray, val folders: JSONArray, val settings: JSONArray, val intents: List<Intent0>, val chat: JSONObject, val help: JSONArray,
                        val normRx: List<Pair<Regex, String>> = emptyList(), val fixRx: List<Pair<Regex, String>> = emptyList(), val ctxRx: Regex? = null, val splitRx: Regex? = null,
-                       val askRx: Regex? = null, val guess: List<Pair<List<String>, String>> = emptyList(), val slash: List<SlashItem> = emptyList(), val staffUrl: String = "")
+                       val askRx: Regex? = null, val guess: List<Pair<List<String>, String>> = emptyList(), val slash: List<SlashItem> = emptyList(), val staffUrl: String = "", val aiModel: String = "", val aiSystem: String = "")
     data class SlashItem(val g: String, val t: String, val s: String, val d: String)
 
     private val dict: Dict by lazy { loadDict() }
@@ -76,7 +76,7 @@ class Assistant(private val ctx: Context) {
         return Dict(o.optJSONArray("apps") ?: JSONArray(), o.optJSONArray("sites") ?: JSONArray(), o.optJSONArray("folders") ?: JSONArray(),
             o.optJSONArray("settings") ?: JSONArray(), its, o.optJSONObject("chat") ?: JSONObject(), o.optJSONArray("help") ?: JSONArray(),
             pairs("norm"), pairs("splitfix"), o.optString("ctx").takeIf { it.isNotEmpty() }?.let { rx(it) }, o.optString("split").takeIf { it.isNotEmpty() }?.let { rx(it, false) },
-            o.optString("ask").takeIf { it.isNotEmpty() }?.let { rx(it) }, guess, slash, o.optString("staffUrl"))
+            o.optString("ask").takeIf { it.isNotEmpty() }?.let { rx(it) }, guess, slash, o.optString("staffUrl"), o.optJSONObject("ai")?.optString("model") ?: "", o.optJSONObject("ai")?.optString("system") ?: "")
     }
 
     fun helpList(): List<Pair<String, String>> = (0 until dict.help.length()).map { val h = dict.help.getJSONArray(it); h.getString(0) to h.getString(1) }
@@ -223,6 +223,38 @@ class Assistant(private val ctx: Context) {
         }
         return Reply("퇴근 기록했어요 👋 $at\n오늘도 수고 많았어요!", mood = "happy")
     }
+    // ---------- Claude 연결 ----------
+    private fun aiContext(): String {
+        val st = Store.s; val now = java.time.LocalDateTime.now()
+        val wk = listOf("월", "화", "수", "목", "금", "토", "일")[now.dayOfWeek.value - 1]
+        val sb = StringBuilder("- 지금: ${now.toLocalDate()} ($wk) ${"%02d:%02d".format(now.hour, now.minute)}\n")
+        val tds = st.todos.filter { !it.done }.take(25)
+        if (tds.isEmpty()) sb.append("- 남은 할 일: 없음\n") else {
+            sb.append("- 남은 할 일:\n")
+            for (t in tds) sb.append("  · ${t.title}" + (t.due?.let { " (마감 " + Kt.formatWhen(it, t.hasTime) + ")" } ?: "") + (if (t.pri) " ★" else "") + "\n")
+        }
+        if (st.account.signedIn) {
+            val nowMs = System.currentTimeMillis(); val lim = nowMs + 2 * 86400_000L
+            val evs = st.events.filter { it.end > nowMs && it.start < lim }.take(12)
+            if (evs.isNotEmpty()) { sb.append("- 오늘·내일 일정:\n"); for (e in evs) sb.append("  · ${Kt.formatWhen(e.start, !e.allDay)} ${e.title}\n") }
+            if (st.unread > 0) sb.append("- 안 읽은 메일 ${st.unread}통\n")
+        } else sb.append("- 캘린더·메일: 연결 안 됨\n")
+        return sb.toString()
+    }
+    private suspend fun askClaude(t: String): Reply {
+        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + aiContext(), t)
+        if (!r.ok) return Reply("✨ ${r.error}", mood = "oops")
+        if (r.commands.isEmpty()) return Reply("✨ " + r.reply.trim().ifEmpty { "음… 잘 모르겠어요." })
+        snap = Snap(System.currentTimeMillis(), "Claude: $t", Store.s.todos, Store.s.memos, Store.s.notes)
+        var eff: Effect? = null; var fail = 0
+        for (c in r.commands) {
+            val m = understand(c)
+            if (m == null) { fail++; continue }
+            try { val rr = run(m, true); if (rr.effect != null) eff = rr.effect } catch (e: Exception) { fail++ }
+        }
+        val tail = (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + "\n되돌리려면 '방금 거 취소해줘'"
+        return Reply("✨ " + r.reply.trim() + tail, effect = eff, mood = if (fail > 0) "oops" else "happy")
+    }
     private fun undo(): Reply {
         val u = snap
         if (u == null || System.currentTimeMillis() - u.at > 1800_000) return Reply("되돌릴 게 없어요. (말로 한 일만, 30분 안에 되돌릴 수 있어요)")
@@ -329,6 +361,7 @@ class Assistant(private val ctx: Context) {
         }
         val m = understand(t)
         if (m != null) return run(m)
+        if (com.adeccokorea.omoki.data.Ai.on() && dict.aiModel.isNotEmpty() && !t.startsWith("/")) return askClaude(t)
         if (dict.askRx?.containsMatchIn(t) == true) {
             val g = guessText(clean(t))
             if (g != null && match(g) != null) {
