@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.22.0'
+$AppVersion = '3.23.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1227,7 +1227,7 @@ function Run-Intent($ac, [bool]$fromNotebook = $false, [bool]$inner = $false) {
             if ($cnt -gt 0) { return @{ message = "$($ac.res.name) 을(를) 닫았어요"; hide = $true } }
             return @{ message = "$($ac.res.name) 이(가) 켜져 있지 않아요"; fail = $true }
         }
-        'brief' { return (Ast-Say (Ast-Brief ($ac.id -ne 'brief')) 20) }
+        'brief' { $bt = Ast-Brief ($ac.id -ne 'brief'); Show-Pop '🐦 오늘 브리핑' $bt; Wake-Up; Show-Bubble '오늘 브리핑을 띄웠어요! 📋' 4 'omoki:pop'; Start-Alert 25; return @{ message = $bt; hide = $true; said = $true } }
         'wrapup' { Play-Chirp 'happy'; return (Ast-Say (Ast-Wrap) 15) }
         'lotto' { $pk = @(1..45 | Get-Random -Count 6 | Sort-Object); return (Ast-Say ("이번 주 오목이 추천 번호! 🍀`n" + ($pk -join '  ') + "`n(재미로만 봐 주세요)") 10) }
         'rand' { $x2 = 0; [void][int]::TryParse($ac.x, [ref]$x2); if (-not $x2) { $x2 = $ac.n }; $lo = [Math]::Min($ac.n, $x2); $hi = [Math]::Max($ac.n, $x2); return (Ast-Say ("{0}~{1} 중에… {2}! 🎲" -f $lo, $hi, (Get-Random -Minimum $lo -Maximum ($hi + 1))) 6) }
@@ -1608,6 +1608,7 @@ $onBubbleClick = {
         if ($u -match '^omoki:tab:(\w+)$') { Open-Notebook $Matches[1] }
         elseif ($u -eq 'omoki:focus') { Start-Focus 0 }
         elseif ($u -eq 'omoki:ok') { Ai-Confirm $true }
+        elseif ($u -eq 'omoki:pop') { if ($Pop.cur) { $Pop.cur.at = (Get-Date).ToString('o'); $Pop.id++; $Pop.cur.id = $Pop.id }; Open-Notebook '' }
         elseif ($u -notmatch '^omoki:') { try { Start-Process $u } catch { Write-Log "주소 열기 실패: $_" } }
     }
 }
@@ -1781,6 +1782,12 @@ $Bridge = @{ queue = New-Object System.Collections.ArrayList; inflight = @{}; ne
              session = [guid]::NewGuid().ToString('N'); lastSeen = [datetime]::MinValue
              launchedAt = [datetime]::MinValue; launches = 0; hideUntil = [datetime]::MinValue; authOpened = $false
              wv = $null; wvForm = $null; cur = $null; navDone = $false; loginWarned = $false }
+$Pop = @{ id = 0; cur = $null }
+# 수첩 위에 예쁜 팝업으로 보여 주기 (긴 답·브리핑)
+function Show-Pop([string]$title, [string]$text) {
+    $Pop.id++; $Pop.cur = @{ id = $Pop.id; title = $title; text = $text.Trim(); at = (Get-Date).ToString('o') }
+    try { Open-Notebook '' } catch { Write-Log "팝업 열기 실패: $_" }
+}
 $Login = @{ form = $null; wv = $null; ready = $false; navs = 0; hintShown = $false; id = ''; at = [datetime]::MinValue; done = $false; closeAt = [datetime]::MinValue; err = ''; chrome = $false }
 
 function Get-GasToken {
@@ -2135,7 +2142,7 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
             $UI.adding = $false
             if (-not $err) {
                 Notify ("캘린더에 넣었어요!`n· {0} ({1})" -f $ctx.title, $ctx.label) 6; Play-Chirp 'done'
-                $S.nextSync = Get-Date
+                $S.nextSync = Get-Date; $CalCache.Clear()
             } else { Notify ("일정을 못 넣었어요.`n" + $err) 8; Play-Chirp 'oops' }
         }
     }
@@ -2156,7 +2163,7 @@ function Apply-Sync($d) {
             $st = [datetime]::ParseExact([string]$e.date, 'yyyy-MM-dd', $Inv)
             $en = if ($e.endDate) { [datetime]::ParseExact([string]$e.endDate, 'yyyy-MM-dd', $Inv) } else { $st.AddDays(1) }
         } else { $st = Parse-Iso $e.start; $en = Parse-Iso $e.end }
-        [void]$list.Add([pscustomobject]@{ id = [string]$e.id; title = [string]$e.title; start = $st; end = $en; allDay = $allDay; location = [string]$e.location })
+        [void]$list.Add([pscustomobject]@{ id = [string]$e.id; title = [string]$e.title; start = $st; end = $en; allDay = $allDay; location = [string]$e.location; desc = [string]$e.desc })
     }
     $S.events = @($list | Sort-Object start)
     $S.unread = [int]$d.mail.unread
@@ -2464,7 +2471,7 @@ function Get-UiState([string]$mode) {
                  error = $(if ($S.syncError) { [string]$S.syncError } else { $null })
                  lastSync = $(if ($S.lastSync) { $S.lastSync.ToString('HH:mm') } else { $null }) }
         settings = (Get-SettingsState)
-        events = $evs; todos = $tds; memos = $mms; chat = (Get-ChatState); chatRev = $script:ChatRev
+        events = $evs; todos = $tds; memos = $mms; chat = (Get-ChatState); chatRev = $script:ChatRev; pop = $Pop.cur
         mail = @{ unread = [int]$S.unread; items = $mails }
         adding = [bool]$UI.adding
         uiVer = [string](Get-Item (Join-Path $UiDir 'index.html')).LastWriteTimeUtc.Ticks
@@ -2519,6 +2526,28 @@ function Invoke-Api([string]$path, $j) {
             return @{ ok = $false }
         }
         '/api/cal' { return (Get-CalRange ([string]$j.from) ([string]$j.to)) }
+        '/api/calEdit' {
+            if (-not (Test-GasReady)) { return @{ ok = $false; message = '로그인이 필요해요' } }
+            $id = [string]$j.id; if (-not $id) { return @{ ok = $false } }
+            $b = @{ id = $id }
+            if ($j.del) { $b.del = 1 }
+            else {
+                $t0 = ([string]$j.title).Trim(); if ($t0) { $b.title = $t0 }
+                if ($null -ne $j.location) { $b.location = [string]$j.location }
+                if ($null -ne $j.desc) { $b.desc = [string]$j.desc }
+                $d = [datetime]::MinValue
+                if ([datetime]::TryParseExact([string]$j.date, 'yyyy-MM-dd', $Inv, [Globalization.DateTimeStyles]::None, [ref]$d)) {
+                    if ($j.allDay) { $b.allDay = 1; $b.date = $d.ToString('yyyy-MM-dd', $Inv) }
+                    else {
+                        $tm = [datetime]::MinValue; if (-not [datetime]::TryParseExact([string]$j.time, 'HH:mm', $Inv, [Globalization.DateTimeStyles]::None, [ref]$tm)) { return @{ ok = $false; message = '시작 시각을 확인해 주세요' } }
+                        $st = $d.AddHours($tm.Hour).AddMinutes($tm.Minute); $mn = [Math]::Max(5, [int]$j.mins)
+                        $b.start = $st.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"); $b.end = $st.AddMinutes($mn).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")
+                    }
+                }
+            }
+            [void](Send-GasBody 'evedit' $b @{ title = [string]$j.title; del = [bool]$j.del })
+            return @{ ok = $true; message = $(if ($j.del) { '캘린더에서 지우는 중…' } else { '캘린더를 고치는 중…' }) }
+        }
         '/api/voice' {
             if ($j.on) {
                 $UI.listening = $true
@@ -3229,7 +3258,9 @@ $NoteFile = Join-Path $DataDir 'notes.json'
 $Notes = New-Object System.Collections.ArrayList
 try {
     if (Test-Path $NoteFile) {
-        foreach ($n in @([System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)) {
+        # (주의) @( ... | ConvertFrom-Json ) 으로 감싸면 윈도우 PowerShell 에서 배열이 한 덩어리가 돼요 → 변수에 먼저 담기
+        $arr = [System.IO.File]::ReadAllText($NoteFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($n in $arr) {
             if ($n -and $n.id) { [void]$Notes.Add([pscustomobject]@{ id = [string]$n.id; text = [string]$n.text; open = [bool]$n.open; mode = $(if ($n.mode) { [string]$n.mode } else { 'desk' }); fold = [bool]$n.fold; x = $n.x; y = $n.y; w = [int]$n.w; h = [int]$n.h; updated = [string]$n.updated }) }
         }
     }
@@ -3386,9 +3417,13 @@ function Apply-DS($d) {
     try {
         if ($d.full) {
             $on = @{}; foreach ($x in $items) { $on[[string]$x.c + ':' + [string]$x.id] = 1 }
-            foreach ($t in @($Todos)) { $kk = 't:' + $t.id; if (-not $on.ContainsKey($kk) -and -not $DS.dirty.ContainsKey($kk)) { [void]$Todos.Remove($t); $chT = $true } }
-            foreach ($m in @($Memos)) { $kk = 'm:' + $m.id; if (-not $on.ContainsKey($kk) -and -not $DS.dirty.ContainsKey($kk)) { [void]$Memos.Remove($m); $chM = $true } }
-            foreach ($n in @($Notes)) { $kk = 'n:' + $n.id; if (-not $on.ContainsKey($kk) -and -not $DS.dirty.ContainsKey($kk)) { Remove-NoteSilent $n.id; $chN = $true } }
+            # 서버에 아예 없는 내 항목은 지우지 않고 다시 올려요 (서버를 새로 만들었거나 비었을 때 데이터가 사라지지 않게)
+            # 다른 기기에서 지운 것은 서버가 '지움' 표시로 알려 줘요
+            $tnow = Now-Ms; $re = 0
+            foreach ($t in @($Todos)) { $kk = 't:' + $t.id; if (-not $on.ContainsKey($kk)) { $DS.dirty[$kk] = $tnow; $re++ } }
+            foreach ($m in @($Memos)) { $kk = 'm:' + $m.id; if (-not $on.ContainsKey($kk)) { $DS.dirty[$kk] = $tnow; $re++ } }
+            foreach ($n in @($Notes)) { $kk = 'n:' + $n.id; if (-not $on.ContainsKey($kk)) { $DS.dirty[$kk] = $tnow; $re++ } }
+            if ($re) { Write-Log "서버에 없는 항목 $re 개를 다시 올려요" }
         }
         foreach ($x in $items) {
             $c = [string]$x.c; $id = [string]$x.id; $key = $c + ':' + $id
@@ -3466,7 +3501,8 @@ $Chat = New-Object System.Collections.ArrayList
 $script:ChatRev = 0
 try {
     if (Test-Path $ChatFile) {
-        foreach ($c in @([System.IO.File]::ReadAllText($ChatFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)) { if ($c -and $c.id) { [void]$Chat.Add(@{ id = [string]$c.id; me = [bool]$c.me; text = [string]$c.text; at = [long]$c.at; from = [string]$c.from; card = [string]$c.card }) } }
+        $arr = [System.IO.File]::ReadAllText($ChatFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        foreach ($c in $arr) { if ($c -and $c.id) { [void]$Chat.Add(@{ id = [string]$c.id; me = [bool]$c.me; text = [string]$c.text; at = [long]$c.at; from = [string]$c.from; card = [string]$c.card }) } }
     }
 } catch { Write-Log "대화 기록 읽기 실패: $_" }
 function Save-Chat {
@@ -3543,13 +3579,16 @@ function Get-CalRange([string]$fromS, [string]$toS) {
         $e = $_
         $days = @(); $d = $e.start.Date; $last = $(if ($e.allDay) { $e.end.Date.AddDays(-1) } else { $e.end.AddSeconds(-1).Date }); if ($last -lt $d) { $last = $d }
         while ($d -le $last -and $days.Count -lt 40) { if ($d -ge $from -and $d -lt $to) { $days += $d.ToString('yyyy-MM-dd', $Inv) }; $d = $d.AddDays(1) }
-        @{ id = $e.id; title = $e.title; location = $e.location; allDay = [bool]$e.allDay; days = $days; time = $e.start.ToString('HH:mm'); endTime = $e.end.ToString('HH:mm'); past = [bool]($e.end -lt $now) } })
+        @{ id = $e.id; title = $e.title; location = $e.location; desc = [string]$e.desc; allDay = [bool]$e.allDay; days = $days; date = $e.start.ToString('yyyy-MM-dd', $Inv); time = $e.start.ToString('HH:mm'); endTime = $e.end.ToString('HH:mm')
+           endDate = $(if ($e.allDay) { $e.end.AddDays(-1).ToString('yyyy-MM-dd', $Inv) } else { $e.end.ToString('yyyy-MM-dd', $Inv) }); mins = [int]($e.end - $e.start).TotalMinutes; past = [bool]($e.end -lt $now) } })
     $tds = @($Todos | Where-Object { $_.due -and $_.due -ge $from -and $_.due -lt $to } | ForEach-Object { @{ id = $_.id; title = $_.title; day = $_.due.ToString('yyyy-MM-dd', $Inv); time = $(if ($_.hasTime) { $_.due.ToString('HH:mm') } else { '' }); done = [bool]$_.done } })
     # 지난 날은 '한 일' (끝낸 할 일 · 집중 · 메모)
     $lg = @($Journal | Where-Object { $_.at -ge $from -and $_.at -lt $to -and $_.type -in @('done', 'focus', 'memo') } | Sort-Object at | Select-Object -First 400 | ForEach-Object {
         $tx = [string]$_.text; if ($tx.Length -gt 80) { $tx = $tx.Substring(0, 80) + '…' }
         @{ day = $_.at.ToString('yyyy-MM-dd', $Inv); time = $_.at.ToString('HH:mm'); type = [string]$_.type; text = $tx; n = [int]$_.n } })
-    return @{ ok = $true; events = $evs; todos = $tds; log = $lg; loading = $loading }
+    $hol = @(); $hx = (Get-Ast).holidays
+    if ($hx) { foreach ($p in $hx.PSObject.Properties) { $hd = [datetime]::ParseExact($p.Name, 'yyyy-MM-dd', $Inv); if ($hd -ge $from -and $hd -lt $to) { $hol += @{ day = $p.Name; name = [string]$p.Value } } } }
+    return @{ ok = $true; events = $evs; todos = $tds; log = $lg; holidays = $hol; loading = $loading }
 }
 function Cal-Result($ctx, $r) {
     $c = $CalCache[[string]$ctx.key]; if (-not $c) { return }
@@ -3560,7 +3599,7 @@ function Cal-Result($ctx, $r) {
         if (-not $e) { continue }
         if ($e.allDay) { $st = [datetime]::ParseExact([string]$e.date, 'yyyy-MM-dd', $Inv); $en = if ($e.endDate) { [datetime]::ParseExact([string]$e.endDate, 'yyyy-MM-dd', $Inv) } else { $st.AddDays(1) } }
         else { $st = Parse-Iso $e.start; $en = Parse-Iso $e.end }
-        [void]$list.Add([pscustomobject]@{ id = [string]$e.id; title = [string]$e.title; start = $st; end = $en; allDay = [bool]$e.allDay; location = [string]$e.location })
+        [void]$list.Add([pscustomobject]@{ id = [string]$e.id; title = [string]$e.title; start = $st; end = $en; allDay = [bool]$e.allDay; location = [string]$e.location; desc = [string]$e.desc })
     }
     $c.events = @($list); $c.at = Get-Date
 }
@@ -4397,7 +4436,7 @@ function Ai-Say([string]$reply, [bool]$acted, [string]$url = $null, [int]$secs =
         $logF = Join-Path $DataDir 'claude_chat.txt'
         $line = "[$((Get-Date).ToString('yyyy-MM-dd HH:mm'))] 나: $($AI.text)`r`n오목이: $($reply -replace "`n", "`r`n")`r`n`r`n"
         [System.IO.File]::AppendAllText($logF, $line, (New-Object System.Text.UTF8Encoding($true)))
-        if ($reply.Length -gt 220 -and -not $url) { $url = $logF; $reply = $reply.Substring(0, 200).TrimEnd() + "…`n(눌러서 전체 보기)" }
+        if ($reply.Length -gt 220 -and -not $url) { Show-Pop '✨ 오목이' $reply; $url = 'omoki:pop'; $reply = $reply.Substring(0, 120).TrimEnd() + "…`n(수첩에 크게 띄웠어요)" }
     } catch { }
     if (-not $secs) { $secs = $(if ($acted) { 9 } elseif ($url) { 25 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) }) }
     Show-Bubble $reply $secs $url
@@ -4549,7 +4588,7 @@ function Ai-ActResult([string]$kind, $ctx, $r) {
     }
     $d = $r.data
     switch ($kind) {
-        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 (Get-CalUrl); $S.nextSync = Get-Date }
+        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 (Get-CalUrl); $S.nextSync = Get-Date; $CalCache.Clear() }
         'draft' { Play-Chirp 'done'; Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 (Get-MailUrl 'drafts') }
         'brain' { if ($null -ne $d.brain) { $Cfg.brain = @($d.brain | ForEach-Object { [string]$_ }); Save-Settings } }
         'push' { Play-Chirp 'done'; Show-Bubble '휴대폰으로 보냈어요 📱 (휴대폰 오목이가 동기화할 때 알려 줘요)' 5 }
@@ -5633,9 +5672,9 @@ function Check-Life {
     }
     # 계절 모습이 바뀌었으면 다시 그리기
     if ((Get-SeasonDir) -ne $script:FrameDir) { Apply-Look }
-    # 매주 자동 백업
+    # 매일 자동 백업 (최근 14개)
     $last = $null; try { $last = Parse-Iso $Cfg.backupAt } catch { }
-    if (-not $last -or ($now - $last).TotalDays -ge 7) {
+    if (-not $last -or ($now - $last).TotalDays -ge 1) {
         $Cfg.backupAt = $now.ToString('o'); Save-Settings
         try { [void](New-Backup (Join-Path $DataDir 'backup') $false) } catch { Write-Log "자동 백업 실패: $_" }
     }
@@ -5696,7 +5735,7 @@ function New-Backup([string]$destDir, [bool]$withCsv) {
     $tmp = Join-Path $env:TEMP ("omoki_backup_" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
-        foreach ($fx in @('todos.json', 'memos.json', 'journal.json', 'links.json', 'snippets.json', 'settings.json')) {
+        foreach ($fx in @('todos.json', 'memos.json', 'notes.json', 'pad.txt', 'chat.json', 'journal.json', 'links.json', 'snippets.json', 'settings.json')) {
             $p = Join-Path $DataDir $fx; if (Test-Path $p) { Copy-Item $p (Join-Path $tmp $fx) }
         }
         if ($withCsv) {
@@ -5712,7 +5751,7 @@ function New-Backup([string]$destDir, [bool]$withCsv) {
         [System.IO.Compression.ZipFile]::CreateFromDirectory($tmp, $zip)
     } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
     # 자동 백업은 최근 8개만 남기기
-    if (-not $withCsv) { Get-ChildItem $destDir -Filter 'Omoki_backup_*.zip' | Sort-Object Name -Descending | Select-Object -Skip 8 | Remove-Item -Force -ErrorAction SilentlyContinue }
+    if (-not $withCsv) { Get-ChildItem $destDir -Filter 'Omoki_backup_*.zip' | Sort-Object Name -Descending | Select-Object -Skip 14 | Remove-Item -Force -ErrorAction SilentlyContinue }
     return $zip
 }
 

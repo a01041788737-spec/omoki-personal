@@ -342,6 +342,22 @@ body.widgetmode #widget{display:flex;flex-direction:column;height:100vh}
 .seg2{display:inline-flex;background:var(--track);border-radius:9px;padding:2px}
 .seg2 button{border:0;background:transparent;padding:4px 10px;border-radius:7px;font-size:12px;color:var(--muted);cursor:pointer}
 .seg2 button.on{background:var(--card);color:var(--text);font-weight:600}
+
+/* 팝업 (브리핑·긴 답·달력) */
+.pop-bg{position:fixed;inset:0;z-index:80;background:rgba(15,18,28,.45);display:flex;align-items:center;justify-content:center;padding:16px;animation:popfade .15s ease-out}
+.pop{background:var(--card);color:var(--text);border-radius:18px;max-width:440px;width:100%;max-height:calc(100vh - 32px);display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.25);animation:popin .18s cubic-bezier(.2,.9,.3,1.2)}
+.pop-h{display:flex;align-items:center;gap:8px;padding:16px 18px 6px}
+.pop-h b{font-size:16px;flex:1}
+.pop-b{padding:6px 18px 4px;overflow:auto;font-size:13.5px;line-height:1.65}
+.pop-b .ln{padding:2px 0} .pop-b .li{padding:3px 0 3px 14px;position:relative} .pop-b .li::before{content:"";position:absolute;left:3px;top:11px;width:5px;height:5px;border-radius:3px;background:var(--accent)}
+.pop-b .hd{font-weight:700;margin-top:8px}
+.pop-f{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px 16px;flex-wrap:wrap}
+.pop .x{border:0;background:transparent;font-size:18px;color:var(--faint);cursor:pointer;padding:2px 6px}
+.pop .kv{display:flex;gap:10px;padding:5px 0;font-size:13px} .pop .kv span:first-child{width:46px;color:var(--muted);flex-shrink:0}
+.pop .hol{display:inline-block;background:#FDECEC;color:#D93D42;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:600;margin-bottom:6px}
+@keyframes popin{from{transform:translateY(8px) scale(.97);opacity:0}to{transform:none;opacity:1}}
+@keyframes popfade{from{opacity:0}to{opacity:1}}
+.calgrid .cd.hol .n{color:#D93D42} .calgrid .hn{font-size:9.5px;color:#D93D42;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
 </style>
 </head>
 <body>
@@ -490,6 +506,7 @@ async function refresh(){
   if (s.nav) setTab(s.nav, false);
   if (s.prefill) prefillEvent(s.prefill);
   if (s.toast && s.toast.id > lastToast){ lastToast = s.toast.id; toast(s.toast.text); }
+  if (s.pop && s.pop.id > lastPop){ const fresh = !lastPop ? (Date.now() - new Date(s.pop.at).getTime() < 60000) : true; lastPop = s.pop.id; if (fresh) showTextPop(s.pop); }
   renderHead(); render();
   if (!gShown && s.settings && !s.settings.onboarded) showGuide(0);
   if ($('guide').classList.contains('show')){ drawGuideLogin(); drawGuidePerms(); }
@@ -813,21 +830,24 @@ function drawCal(){
     h += `<div class="calgrid">${WD.map(w => `<div class="wd">${w}</div>`).join('')}`;
     for (let i = 0; i < 42; i++){
       const d = addD(a, i), k = ymd(d), {ev, td} = dayItems(k);
-      const cls = ['cd', d.getMonth() !== calCur.getMonth() ? 'out' : '', k === today ? 'today' : '', k === calSel ? 'sel' : '', d.getDay() === 0 ? 'sun' : ''].join(' ');
+      const hol = (calData.holidays || []).find(h => h.day === k);
+      const cls = ['cd', d.getMonth() !== calCur.getMonth() ? 'out' : '', k === today ? 'today' : '', k === calSel ? 'sel' : '', d.getDay() === 0 ? 'sun' : '', hol ? 'hol' : ''].join(' ');
       const chips = ev.slice(0, 2).map(e => `<div class="ev" title="${esc(e.title)}">${e.allDay ? '' : esc(e.time) + ' '}${esc(e.title)}</div>`).join('') + (ev.length < 2 ? td.slice(0, 2 - ev.length).map(t => `<div class="ev td">${t.done ? '✓' : '○'} ${esc(t.title)}</div>`).join('') : '');
       const more = ev.length + td.length - Math.min(2, ev.length + td.length);
       const did = (calData.log || []).filter(x => x.day === k && x.type === 'done').length;
-      h += `<div class="${cls}" data-act="calDay" data-day="${k}"><span class="n">${d.getDate()}</span>${chips}${more > 0 ? `<div class="more">+${more}</div>` : ''}${did ? `<div class="more" style="color:#0F9F7F">✓ ${did}</div>` : ''}</div>`;
+      h += `<div class="${cls}" data-act="calDay" data-day="${k}"><span class="n">${d.getDate()}</span>${hol ? `<div class="hn" title="${esc(hol.name)}">${esc(hol.name)}</div>` : ''}${chips}${more > 0 ? `<div class="more">+${more}</div>` : ''}${did ? `<div class="more" style="color:#0F9F7F">✓ ${did}</div>` : ''}</div>`;
     }
     h += `</div>`;
     const {ev, td} = dayItems(calSel); const sd = new Date(calSel + 'T00:00');
     h += `<div class="sec-head" style="margin-top:12px"><h2>${sd.getMonth() + 1}월 ${sd.getDate()}일 ${WD[sd.getDay()]}요일</h2><span class="count">${ev.length + td.length}</span><button class="btn ghost more" data-act="calAdd" data-day="${calSel}">이날 일정 넣기</button></div>`;
-    h += `<div class="card">${calDayRows(ev, td, calSel) || '<div class="empty">일정이 없어요</div>'}</div>`;
+    const sh = (calData.holidays || []).find(x => x.day === calSel);
+    h += `<div class="card">${sh ? `<div class="row"><span class="sub" style="color:#D93D42;font-weight:600">🎌 ${esc(sh.name)}</span></div>` : ''}${calDayRows(ev, td, calSel) || (sh ? '' : '<div class="empty">일정이 없어요</div>')}</div>`;
   } else {
     h += `<div class="calweek">`;
     for (let i = 0; i < 7; i++){
       const d = addD(a, i), k = ymd(d), {ev, td} = dayItems(k);
-      h += `<div class="wday${k === today ? ' today' : ''}"><h3>${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})${k === today ? ' · 오늘' : ''}</h3>${calDayRows(ev, td, k) || '<div class="row"><span class="sub">일정 없음</span></div>'}</div>`;
+      const wh = (calData.holidays || []).find(x => x.day === k);
+      h += `<div class="wday${k === today ? ' today' : ''}"><h3 data-act="calDay" data-day="${k}" style="cursor:pointer">${d.getMonth() + 1}/${d.getDate()} (${WD[d.getDay()]})${k === today ? ' · 오늘' : ''}${wh ? ` <span style="color:#D93D42">· ${esc(wh.name)}</span>` : ''} <span style="float:right;color:var(--accent-text)">＋</span></h3>${calDayRows(ev, td, k) || '<div class="row"><span class="sub">일정 없음</span></div>'}</div>`;
     }
     h += `</div>`;
   }
@@ -836,9 +856,86 @@ function drawCal(){
 function calDayRows(ev, td, k){
   const tn = {done: '끝냄', focus: '집중', memo: '메모'};
   const lg = (calData.log || []).filter(x => x.day === k);
-  return ev.map(e => `<div class="row click${e.past ? ' past' : ''}" data-act="cal"><div class="time">${e.allDay ? '종일' : esc(e.time)}</div><div class="bar"></div><div class="main"><div class="title">${esc(e.title)}</div>${(!e.allDay || e.location) ? `<div class="sub">${esc([e.allDay ? '' : e.time + ' ~ ' + e.endTime, e.location].filter(Boolean).join(' · '))}</div>` : ''}</div></div>`).join('')
+  return ev.map(e => `<div class="row click${e.past ? ' past' : ''}" data-act="calEv" data-id="${esc(e.id)}" data-day="${k}"><div class="time">${e.allDay ? '종일' : esc(e.time)}</div><div class="bar"></div><div class="main"><div class="title">${esc(e.title)}</div>${(!e.allDay || e.location) ? `<div class="sub">${esc([e.allDay ? '' : e.time + ' ~ ' + e.endTime, e.location].filter(Boolean).join(' · '))}</div>` : ''}</div></div>`).join('')
     + td.map(t => `<div class="row"><div class="time">${t.time ? esc(t.time) : '할 일'}</div><div class="main"><div class="title"${t.done ? ' style="text-decoration:line-through;color:var(--faint)"' : ''}>${esc(t.title)}</div><div class="sub">마감 할 일</div></div></div>`).join('')
     + (lg.length ? `<div class="row" style="min-height:0;padding-top:8px;padding-bottom:2px"><span class="sub" style="font-weight:600">이날 한 일</span></div>` + lg.map(x => `<div class="row"><div class="time">${esc(x.time)}</div><div class="main"><div class="title">${esc(x.text)}</div><div class="sub">${tn[x.type] || ''}${x.n ? ' ' + x.n + '분' : ''}</div></div></div>`).join('') : '');
+}
+
+/* ---------- 팝업 ---------- */
+let lastPop = 0;
+function fmtPop(t){
+  return esc(t).split('\n').map(l => { const x = l.trim(); if (!x) return '<div style="height:6px"></div>';
+    if (/^[·•\-]\s*/.test(x)) return `<div class="li">${x.replace(/^[·•\-]\s*/, '')}</div>`;
+    if (/^\[.+\]$/.test(x) || /^[📅📧✅⭐🌤☀🌧📋🐦✨⏰🔔]/u.test(x)) return `<div class="hd">${x}</div>`;
+    return `<div class="ln">${x}</div>`; }).join('');
+}
+function closePop(){ const b = document.querySelector('.pop-bg'); if (b) b.remove(); }
+function openPop(title, bodyHtml, foot){
+  closePop();
+  const bg = document.createElement('div'); bg.className = 'pop-bg';
+  bg.innerHTML = `<div class="pop" role="dialog"><div class="pop-h"><b>${title}</b><button class="x" data-pop="close" aria-label="닫기">✕</button></div><div class="pop-b">${bodyHtml}</div><div class="pop-f">${foot || '<button class="btn primary" data-pop="close">닫기</button>'}</div></div>`;
+  bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('[data-pop="close"]')) closePop(); });
+  document.body.appendChild(bg);
+  return bg;
+}
+function showTextPop(p){
+  const bg = openPop(esc(p.title), fmtPop(p.text), `<button class="btn" data-pop="copy">${ICON.copy} 복사</button><button class="btn" data-pop="chat">대화에서 보기</button><button class="btn primary" data-pop="close">닫기</button>`);
+  bg.querySelector('[data-pop="copy"]').onclick = async () => { try { await navigator.clipboard.writeText(p.text); toast('복사했어요'); } catch(_){ toast('복사하지 못했어요'); } };
+  bg.querySelector('[data-pop="chat"]').onclick = () => { closePop(); setTab('chat'); };
+}
+/* 달력 팝업: 날짜 → 그날 일정·할 일·한 일 + 일정 넣기 / 일정 → 내용 보기·고치기·지우기 */
+function hhmmNext(){ const d = new Date(); return pad(Math.min(23, d.getHours() + 1)) + ':00'; }
+const LENS = [[30,'30분'],[60,'1시간'],[90,'1시간 30분'],[120,'2시간'],[180,'3시간'],[0,'종일']];
+function lenBtns(cur){ return `<div class="lens" data-lens>${LENS.map(([v,t]) => `<button type="button" data-len="${v}" class="${v === cur ? 'on' : ''}">${t}</button>`).join('')}</div>`; }
+function wireLens(root, cb){ root.querySelectorAll('[data-lens] button').forEach(b => b.onclick = () => { root.querySelectorAll('[data-lens] button').forEach(x => x.classList.toggle('on', x === b)); cb(+b.dataset.len); }); }
+function dayPop(k){
+  if (!calData) return;
+  const {ev, td} = dayItems(k), d = new Date(k + 'T00:00'), hol = (calData.holidays || []).find(h => h.day === k);
+  const lg = (calData.log || []).filter(x => x.day === k);
+  let b = hol ? `<span class="hol">🎌 ${esc(hol.name)}</span>` : '';
+  b += ev.length ? `<div class="card" style="box-shadow:none;border:1px solid var(--line)">${ev.map((e, i) => `<div class="row click" data-ev="${i}"><div class="time">${e.allDay ? '종일' : esc(e.time)}</div><div class="bar"></div><div class="main"><div class="title">${esc(e.title)}</div>${e.location ? `<div class="sub">${esc(e.location)}</div>` : ''}</div><span class="hint">›</span></div>`).join('')}</div>` : `<div class="sub" style="padding:4px 0">일정이 없어요</div>`;
+  if (td.length) b += `<div class="hd" style="margin-top:10px;font-weight:700">마감 할 일</div>` + td.map(t => `<div class="li">${t.done ? '✓ ' : ''}${esc(t.title)}${t.time ? ' · ' + esc(t.time) : ''}</div>`).join('');
+  if (lg.length) b += `<div class="hd" style="margin-top:10px;font-weight:700">이날 한 일</div>` + lg.map(x => `<div class="li">${esc(x.time)} ${esc(x.text)}</div>`).join('');
+  b += `<details style="margin-top:12px" ${ev.length ? '' : 'open'}><summary style="font-size:13px;color:var(--accent-text);font-weight:600">＋ 이날 일정 넣기</summary><div class="form" style="margin-top:8px">
+    <div class="field"><input id="pdTitle" placeholder="제목 (예: 팀 회의)"></div>
+    <div class="two"><div class="field"><input id="pdTime" type="time" value="${hhmmNext()}"></div><div class="field"><input id="pdLoc" placeholder="장소 (선택)"></div></div>
+    ${lenBtns(60)}<button class="btn primary" id="pdAdd" style="justify-content:center">캘린더에 넣기</button></div></details>`;
+  const bg = openPop(`${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[d.getDay()]}요일`, b);
+  let len = 60; wireLens(bg, v => { len = v; bg.querySelector('#pdTime').disabled = v === 0; });
+  bg.querySelectorAll('[data-ev]').forEach(r => r.onclick = () => evPop(ev[+r.dataset.ev]));
+  bg.querySelector('#pdAdd').onclick = async () => {
+    const title = bg.querySelector('#pdTitle').value.trim(); if (!title){ toast('제목을 적어 주세요'); bg.querySelector('#pdTitle').focus(); return; }
+    const r = await api('/api/event', {title, date: k, time: bg.querySelector('#pdTime').value, minutes: len, location: bg.querySelector('#pdLoc').value.trim()});
+    if (r && r.message) toast(r.message); if (r && r.ok){ closePop(); setTimeout(loadCal, 4000); }
+  };
+  setTimeout(() => { const t = bg.querySelector('#pdTitle'); if (t && !ev.length) t.focus(); }, 50);
+}
+function evPop(e){
+  const d = new Date(e.date + 'T00:00');
+  const when = e.allDay ? (e.endDate && e.endDate !== e.date ? `${e.date} ~ ${e.endDate} (종일)` : `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]}) 종일`) : `${d.getMonth() + 1}월 ${d.getDate()}일 (${WD[d.getDay()]}) ${e.time} ~ ${e.endTime}`;
+  const view = `<div class="kv"><span>언제</span><span>${esc(when)}</span></div>${e.location ? `<div class="kv"><span>장소</span><span>${esc(e.location)}</span></div>` : ''}${e.desc ? `<div class="kv"><span>내용</span><span style="white-space:pre-wrap">${esc(e.desc)}</span></div>` : ''}`;
+  const lenCur = e.allDay ? 0 : ([30,60,90,120,180].includes(e.mins) ? e.mins : 60);
+  const edit = `<div class="form" id="peForm" style="display:none;margin-top:6px">
+    <div class="field"><label>제목</label><input id="peTitle" value="${esc(e.title)}"></div>
+    <div class="two"><div class="field"><label>날짜</label><input id="peDate" type="date" value="${e.date}"></div><div class="field"><label>시작</label><input id="peTime" type="time" value="${e.allDay ? hhmmNext() : e.time}" ${e.allDay ? 'disabled' : ''}></div></div>
+    ${lenBtns(lenCur)}
+    <div class="field"><label>장소</label><input id="peLoc" value="${esc(e.location || '')}"></div>
+    <div class="field"><label>메모</label><textarea id="peDesc" style="min-height:60px">${esc(e.desc || '')}</textarea></div></div>`;
+  const bg = openPop(esc(e.title), view + edit, `<button class="btn" data-pe="del" style="color:var(--danger)">${ICON.trash} 지우기</button><button class="btn" data-pe="edit">✏️ 고치기</button><button class="btn" data-pe="open">구글 캘린더</button><button class="btn primary" data-pop="close">닫기</button>`);
+  let len = lenCur; wireLens(bg, v => { len = v; bg.querySelector('#peTime').disabled = v === 0; });
+  bg.querySelector('[data-pe="open"]').onclick = () => api('/api/open', {what: 'calendar'});
+  bg.querySelector('[data-pe="del"]').onclick = async () => {
+    if (!(await ask(`'${e.title}' 일정을 지울까요?`, '구글 캘린더에서도 지워지고 되돌릴 수 없어요.', '지우기'))) return;
+    const r = await api('/api/calEdit', {id: e.id, del: true}); if (r && r.message) toast(r.message); closePop(); setTimeout(loadCal, 4000);
+  };
+  const eb = bg.querySelector('[data-pe="edit"]');
+  eb.onclick = async () => {
+    const f = bg.querySelector('#peForm');
+    if (f.style.display === 'none'){ f.style.display = ''; eb.textContent = '💾 저장'; eb.classList.add('primary'); bg.querySelector('#peTitle').focus(); return; }
+    const body = {id: e.id, title: bg.querySelector('#peTitle').value.trim(), date: bg.querySelector('#peDate').value, time: bg.querySelector('#peTime').value, mins: len, allDay: len === 0, location: bg.querySelector('#peLoc').value.trim(), desc: bg.querySelector('#peDesc').value};
+    if (!body.title){ toast('제목을 적어 주세요'); return; }
+    const r = await api('/api/calEdit', body); if (r && r.message) toast(r.message); if (r && r.ok){ closePop(); setTimeout(loadCal, 4000); }
+  };
 }
 /* ---------- 대화 (휴대폰 대화와 이어져요) ---------- */
 let chatDrawn = '';
@@ -937,7 +1034,7 @@ async function renderLog(force){
     m.innerHTML = `<div class="actions" style="margin:0 0 10px"><button class="btn ghost" data-act="tab" data-tab="set">← 설정</button></div><div class="seg wide" id="logSeg"><button data-v="diary">업무일지</button><button data-v="stats">통계</button></div>
       <div id="logBody" style="margin-top:14px"><div class="card"><div class="empty">불러오는 중...</div></div></div>
       <div class="actions"><button class="btn" data-act="copyMonth">${ICON.copy} 이번 달 일지 복사</button><button class="btn" data-act="export">백업 · 내보내기</button><button class="btn ghost" data-act="dataFolder">데이터 폴더</button></div>
-      <p class="note">할 일을 끝내거나, 메모를 쓰거나, 집중·캘린더 일정이 끝나면 자동으로 적혀요. 백업은 매주 한 번 자동으로도 만들어요.</p>`;
+      <p class="note">할 일을 끝내거나, 메모를 쓰거나, 집중·캘린더 일정이 끝나면 자동으로 적혀요. 백업은 매일 한 번 자동으로 만들어요 (최근 14개).</p>`;
     formBuilt = 'log'; logAt = 0;
   }
   document.querySelectorAll('#logSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === logView));
@@ -1234,7 +1331,8 @@ document.addEventListener('click', async e => {
     case 'tab': setTab(el.dataset.tab); return;
     case 'calView': calView = el.dataset.v; calData = calData ? Object.assign({}, calData, {events: [], todos: [], loading: true}) : null; drawCal(); loadCal(); return;
     case 'calMove': calMove(+el.dataset.n); return;
-    case 'calDay': calSel = el.dataset.day; drawCal(); return;
+    case 'calDay': calSel = el.dataset.day; drawCal(); dayPop(calSel); return;
+    case 'calEv': { const e = (calData && calData.events || []).find(x => x.id === el.dataset.id && (x.days || []).includes(el.dataset.day)); if (e) evPop(e); return; }
     case 'calAdd': { const b = $('evAddBox'); if (b){ b.open = true; $('evDate').value = el.dataset.day; $('evTitle').focus(); } return; }
     case 'chatSend': { const i = $('chatIn'); const v = i.value; i.value = ''; chatSend(v); return; }
     case 'chatCmd': chatSend(el.dataset.cmd); return;
@@ -1346,6 +1444,7 @@ if (!QUICK && !BRIDGE && !WIDGET && !NOTE){
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || e.isComposing) return;
     e.preventDefault();
+    if (document.querySelector('.pop-bg')){ closePop(); return; }
     if ($('lightbox').classList.contains('show')){ $('lightbox').classList.remove('show'); return; }
     if ($('guide').classList.contains('show')){ closeGuide(); return; }
     if (typeof listening !== 'undefined' && listening){ try { rec.abort(); } catch(_){} }

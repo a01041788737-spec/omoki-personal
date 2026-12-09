@@ -6,7 +6,7 @@ $psAst = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path
 # 맨 위 함수 정의만 불러오기
 foreach ($f in $psAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.FunctionDefinitionAst] }) { . ([scriptblock]::Create($f.Extent.Text)) }
 # 필요한 맨 위 변수
-$want = @('AstCtx', 'Inv', 'WeekKo', 'WeekIdx', 'AstSuffix', 'GroupOrder', 'Lunar', 'DsPart', 'EventWords')
+$want = @('Pop', 'AstCtx', 'Inv', 'WeekKo', 'WeekIdx', 'AstSuffix', 'GroupOrder', 'Lunar', 'DsPart', 'EventWords')
 foreach ($st in $psAst.EndBlock.Statements | Where-Object { $_ -is [System.Management.Automation.Language.AssignmentStatementAst] }) {
     $nm = $st.Left.Extent.Text -replace '^\$(script:)?', ''
     if ($nm -in $want) { . ([scriptblock]::Create($st.Extent.Text)) }
@@ -31,6 +31,7 @@ function Play-Chirp($n) { }
 function Spawn-Hearts { }
 function Set-Clip($x) { return $true }
 function Show-Widget { }
+function Open-Notebook($t) { }
 function Show-Note($id) { return $true }
 function Get-WeatherLine($t) { return '' }
 function Get-WxState { return @{ on = $false } }
@@ -194,5 +195,22 @@ Check '종일 이틀 표시' ($cr.events[0].days.Count -eq 2) ($cr.events[0].day
 $cx = ($script:Sent | Where-Object { $_.kind -eq 'cal' } | Select-Object -First 1).ctx
 Cal-Result $cx @{ ok = $true; data = ('{"events":[{"id":"z","title":"다음 달 회의","start":"2027-01-05T01:00:00.000Z","end":"2027-01-05T02:00:00.000Z","allDay":false,"location":""}]}' | ConvertFrom-Json) }
 Check '달력 받은 것 기억' ($CalCache[$cx.key].events.Count -eq 1 -and -not $CalCache[$cx.key].busy)
+
+"[데이터 지키기·공휴일·팝업]"
+# 서버가 비어 있어도(처음 맞춤) 내 메모는 지우지 않고 다시 올려요
+$Memos.Clear(); [void]$Memos.Add([pscustomobject]@{ id = 'keep1'; text = '지켜야 할 메모'; created = (Get-Date); img = ''; rimg = '' })
+$DS.dirty = @{}; $DS.sent = @{}; $DS.busy = $true
+DS-Result 'data' $null @{ ok = $true; data = ('{"ok":true,"rev":0,"full":true,"items":[]}' | ConvertFrom-Json) }
+Check '빈 서버에도 메모 유지' ($Memos.Count -eq 1 -and $DS.dirty.ContainsKey('m:keep1')) "$($Memos.Count) $($DS.dirty.Keys -join ',')"
+$DS.dirty = @{}; $DS.busy = $true
+DS-Result 'data' $null @{ ok = $true; data = ('{"ok":true,"rev":5,"full":true,"items":[{"c":"m","id":"keep1","u":9,"r":5,"del":1}]}' | ConvertFrom-Json) }
+Check '지움 표시는 지워요' ($Memos.Count -eq 0)
+# 메모장 2개 이상 읽기
+$nf = Join-Path $tmp 'n2.json'; '[{"id":"a1","text":"하나","w":300,"h":200},{"id":"b2","text":"둘","w":300,"h":200}]' | Set-Content $nf -Encoding UTF8
+$arr = [System.IO.File]::ReadAllText($nf, [System.Text.Encoding]::UTF8) | ConvertFrom-Json; $cnt = 0; foreach ($n in $arr) { $x = [int]$n.w; $cnt++ }
+Check '메모장 2개 읽기' ($cnt -eq 2)
+$cr = Get-CalRange '2026-12-01' '2027-01-10'
+Check '공휴일' (@($cr.holidays | Where-Object { $_.day -eq '2026-12-25' }).Count -eq 1 -and @($cr.holidays | Where-Object { $_.day -eq '2027-01-01' }).Count -eq 1) (($cr.holidays | % { $_.day }) -join ',')
+Show-Pop '테스트' "· 하나`n· 둘"; Check '팝업' ($Pop.cur.title -eq '테스트' -and $Pop.id -ge 1)
 Remove-Item $tmp -Recurse -Force
 if ($fail) { "실패 $fail 개"; exit 1 } else { "모두 통과" }

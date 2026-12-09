@@ -94,9 +94,9 @@ data class Note(
 }
 
 data class CalEvent(
-    val id: String, val title: String, val start: Long, val end: Long, val allDay: Boolean, val location: String,
+    val id: String, val title: String, val start: Long, val end: Long, val allDay: Boolean, val location: String, val desc: String = "",
 ) {
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("start", start).put("end", end).put("allDay", allDay).put("location", location)
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("title", title).put("start", start).put("end", end).put("allDay", allDay).put("location", location).put("desc", desc)
     companion object {
         fun fromServer(o: JSONObject): CalEvent? {
             val allDay = o.optBoolean("allDay")
@@ -108,9 +108,9 @@ data class CalEvent(
                 start = msOf(o.opt("start")) ?: return null
                 end = msOf(o.opt("end")) ?: start
             }
-            return CalEvent(o.optString("id"), o.optString("title", "(제목 없음)"), start, end, allDay, o.optString("location", ""))
+            return CalEvent(o.optString("id"), o.optString("title", "(제목 없음)"), start, end, allDay, o.optString("location", ""), o.optString("desc", ""))
         }
-        fun fromJson(o: JSONObject) = CalEvent(o.getString("id"), o.optString("title"), o.optLong("start"), o.optLong("end"), o.optBoolean("allDay"), o.optString("location"))
+        fun fromJson(o: JSONObject) = CalEvent(o.getString("id"), o.optString("title"), o.optLong("start"), o.optLong("end"), o.optBoolean("allDay"), o.optString("location"), o.optString("desc"))
     }
 }
 

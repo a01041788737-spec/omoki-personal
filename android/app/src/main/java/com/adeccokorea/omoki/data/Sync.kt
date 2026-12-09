@@ -133,11 +133,15 @@ object Sync {
             val deletedLocal = stillDirty.filter { it.startsWith("-") }.map { it.substring(1) }.toSet()
 
             val todos = LinkedHashMap<String, Todo>(); val memos = LinkedHashMap<String, Memo>(); val notes = LinkedHashMap<String, Note>()
-            if (!isFull) { cur.todos.forEach { todos[it.id] = it }; cur.memos.forEach { memos[it.id] = it }; cur.notes.forEach { notes[it.id] = it } }
-            else {
-                cur.todos.filter { "t:${it.id}" in keepLocal }.forEach { todos[it.id] = it }
-                cur.memos.filter { "m:${it.id}" in keepLocal }.forEach { memos[it.id] = it }
-                cur.notes.filter { "n:${it.id}" in keepLocal }.forEach { notes[it.id] = it }
+            // 내 항목은 모두 그대로 두고, 처음 맞출 때 서버에 아예 없는 것은 다시 올려요 (서버가 새로 생겼거나 비어도 지워지지 않게)
+            // 다른 기기에서 지운 것은 서버가 '지움' 표시로 알려 줘요
+            cur.todos.forEach { todos[it.id] = it }; cur.memos.forEach { memos[it.id] = it }; cur.notes.forEach { notes[it.id] = it }
+            val reUp = HashSet<String>()
+            if (isFull) {
+                val onServer = HashSet<String>(); for (i in 0 until items.length()) items.optJSONObject(i)?.let { onServer.add(it.optString("c") + ":" + it.optString("id")) }
+                cur.todos.forEach { if ("t:${it.id}" !in onServer) reUp.add("t:${it.id}") }
+                cur.memos.forEach { if ("m:${it.id}" !in onServer) reUp.add("m:${it.id}") }
+                cur.notes.forEach { if ("n:${it.id}" !in onServer) reUp.add("n:${it.id}") }
             }
             val colors = cur.notes.associate { it.id to it.color }
             val notifiedOld = cur.todos.associate { it.id to (it.notified to it.due) }
@@ -163,7 +167,7 @@ object Sync {
                 todos = todos.values.toList(),
                 memos = memos.values.sortedByDescending { it.created },
                 notes = notes.values.toList(),
-                rev = rev, dirty = stillDirty,
+                rev = rev, dirty = stillDirty + reUp,
             )
         }
         return null

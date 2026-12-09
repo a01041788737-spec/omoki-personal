@@ -287,7 +287,7 @@ function sync_() {
         start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: allDay,
         date: allDay ? Utilities.formatDate(ev.getAllDayStartDate(), tz, 'yyyy-MM-dd') : '',
         endDate: allDay ? Utilities.formatDate(ev.getAllDayEndDate(), tz, 'yyyy-MM-dd') : '',
-        location: ev.getLocation() || ''
+        location: ev.getLocation() || '', desc: clip_(ev.getDescription() || '', 600)
       };
     });
   const threads = GmailApp.search('is:unread in:inbox', 0, MAIL_ITEMS);
@@ -410,7 +410,6 @@ function data_(body) {
       if (!/^[tmnch]:[^#]+$/.test(k)) return;
       const r = dRead_(merged, k); if (!r) return;
       if (!full && r.r <= since) return;
-      if (full && r.d) return;
       const i = k.indexOf(':');
       const o = { c: k.slice(0, i), id: k.slice(i + 1), u: r.u, r: r.r }; if (r.d) o.del = 1; else o.v = r.v;
       items.push(o);
@@ -483,7 +482,10 @@ function evEdit_(b) {
   const title = ev.getTitle();
   if (b.del) { ev.deleteEvent(); return { ok: true, title: title, del: true }; }
   if (b.title) ev.setTitle(clip_(b.title, 200));
-  if (b.start) {
+  if (b.allDay && b.date) {
+    const pt = String(b.date).split('-').map(Number);
+    if (pt.length === 3 && !pt.some(isNaN)) ev.setAllDayDate(new Date(pt[0], pt[1] - 1, pt[2]));
+  } else if (b.start) {
     const st = new Date(b.start); if (isNaN(st.getTime())) return { ok: false, error: '시간 형식이 잘못됐어요.' };
     const len = ev.getEndTime().getTime() - ev.getStartTime().getTime();
     let en = b.end ? new Date(b.end) : new Date(st.getTime() + len);
@@ -492,7 +494,8 @@ function evEdit_(b) {
   } else if (b.end) {
     const en = new Date(b.end); if (!isNaN(en.getTime()) && en > ev.getStartTime()) ev.setTime(ev.getStartTime(), en);
   }
-  if (b.location != null && b.location !== '') ev.setLocation(clip_(b.location, 200));
+  if (b.location != null) ev.setLocation(clip_(b.location, 200));
+  if (b.desc != null) ev.setDescription(clip_(b.desc, 2000));
   return { ok: true, title: ev.getTitle(), start: ev.getStartTime().toISOString() };
 }
 function draft_(b) {
@@ -558,7 +561,7 @@ function calRange_(b) {
     .map(function (ev) {
       const allDay = ev.isAllDayEvent();
       return { id: ev.getId(), title: ev.getTitle() || '(제목 없음)', start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: allDay,
-        date: allDay ? Utilities.formatDate(ev.getAllDayStartDate(), tz, 'yyyy-MM-dd') : '', endDate: allDay ? Utilities.formatDate(ev.getAllDayEndDate(), tz, 'yyyy-MM-dd') : '', location: ev.getLocation() || '' };
+        date: allDay ? Utilities.formatDate(ev.getAllDayStartDate(), tz, 'yyyy-MM-dd') : '', endDate: allDay ? Utilities.formatDate(ev.getAllDayEndDate(), tz, 'yyyy-MM-dd') : '', location: ev.getLocation() || '', desc: clip_(ev.getDescription() || '', 600) };
     });
   return { ok: true, from: from.toISOString(), to: to.toISOString(), events: events };
 }

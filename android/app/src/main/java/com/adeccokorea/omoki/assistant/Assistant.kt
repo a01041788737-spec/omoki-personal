@@ -53,6 +53,13 @@ class Assistant(private val ctx: Context) {
     data class SlashItem(val g: String, val t: String, val s: String, val d: String)
 
     private val dict: Dict by lazy { loadDict() }
+    /** 공휴일 (assistant.json 'holidays': 날짜 → 이름) */
+    val holidays: Map<String, String> by lazy {
+        fun parse(t: String) = try { JSONObject(t).optJSONObject("holidays") } catch (e: Exception) { null }
+        val o = (try { java.io.File(ctx.filesDir, "assistant.json").takeIf { it.exists() }?.readText()?.let { parse(it) } } catch (e: Exception) { null })
+            ?: try { parse(ctx.assets.open("assistant.json").bufferedReader().readText()) } catch (e: Exception) { null }
+        val m = HashMap<String, String>(); o?.keys()?.forEach { k -> m[k] = o.optString(k) }; m
+    }
     private var appIndex: List<Pair<String, String>>? = null   // (라벨 정규화, 패키지)
 
     private fun loadDict(): Dict {

@@ -1,11 +1,11 @@
 {
- "version": "3.22.0",
- "notes": "탭 정리: 오늘·캘린더·대화·할 일·메모·설정 (PC·휴대폰 같게) · 도구·기록은 설정 안으로 · 캘린더에서 지난 날 '한 일' 보기",
+ "version": "3.23.0",
+ "notes": "메모·메모장이 사라지던 문제 고침 (다시 켤 때·처음 맞출 때 지우지 않고 다시 올림, 매일 백업에 메모장·대화 포함) · 브리핑과 긴 답은 예쁜 팝업으로 · 캘린더 날짜·일정 누르면 팝업 (보기·넣기·고치기·지우기) · 공휴일 표시",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "f80a0e2b5bc57f62c64d03041f3ca03fc910b6bf49b342e7c8be54d4586b69ef"
+    "sha256": "9e5ed0007021d191074479ae19ca90ad7e0643b05ee4b9b564f22f908953d9fd"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "6beb01db42df6450303c891c83c5334e7093c17726fd79498b56dfc6f8ee805f"
+    "sha256": "d346db2f06bbc464a33d2a06cea948b8179c787647eafca99a5c9ab4cc96404e"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -177,16 +177,16 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
+    "sha256": "95036fe95fd87743f940d677115e5c24d6f13858acf39b03508c3b619bf6d726"
    },
    {
     "path": "ui/index.html",
-    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
+    "sha256": "5a7d88e53476c813117379a5358d8390001b3345320c330533adedc1ded9d6a3"
    }
   ]
  },
  "mac": {
-  "version": "3.22.0",
+  "version": "3.23.0",
   "shell": 11,
   "res": [
    {
@@ -331,11 +331,11 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
+    "sha256": "95036fe95fd87743f940d677115e5c24d6f13858acf39b03508c3b619bf6d726"
    },
    {
     "path": "ui/index.html",
-    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
+    "sha256": "5a7d88e53476c813117379a5358d8390001b3345320c330533adedc1ded9d6a3"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "46058ff89ee6dab89b7f99a6a21b117815ecf0e1f3967e51802d462c95f332fb"
+    "sha256": "efd9c4ad2a32228ae2480625dc063e102827dedd15e275943e72e6e5589613fb"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "6beb01db42df6450303c891c83c5334e7093c17726fd79498b56dfc6f8ee805f"
+    "sha256": "d346db2f06bbc464a33d2a06cea948b8179c787647eafca99a5c9ab4cc96404e"
    },
    {
     "path": "install.command",
@@ -549,11 +549,11 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "5f7e700b4046637d4a1a09e1d80e04e5bbb12b72e9962824d7e5ed8acd521e66"
+    "sha256": "95036fe95fd87743f940d677115e5c24d6f13858acf39b03508c3b619bf6d726"
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "2d01e9758e692d39d84fe01d2e1131496ee6a3ba19dfbd5df32b3d69c8605be9"
+    "sha256": "5a7d88e53476c813117379a5358d8390001b3345320c330533adedc1ded9d6a3"
    },
    {
     "path": "res/webapp_url.txt",
