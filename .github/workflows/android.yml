@@ -36,8 +36,8 @@ jobs:
           else
             echo "::warning::서명 키(ANDROID_KEYSTORE_B64)가 없어서 임시 키로 서명해요."
           fi
-          echo "OMOKI_VERSION_CODE=$((GITHUB_RUN_NUMBER + 100))" >> $GITHUB_ENV
-          echo "OMOKI_VERSION_NAME=1.0.$GITHUB_RUN_NUMBER" >> $GITHUB_ENV
+          echo "OMOKI_VERSION_CODE=$((GITHUB_RUN_NUMBER + 300))" >> $GITHUB_ENV
+          echo "OMOKI_VERSION_NAME=1.1.$GITHUB_RUN_NUMBER" >> $GITHUB_ENV
 
       - name: 앱 만들기
         run: gradle -p android assembleRelease --no-daemon --stacktrace
