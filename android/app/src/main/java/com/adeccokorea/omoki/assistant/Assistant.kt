@@ -362,13 +362,27 @@ class Assistant(private val ctx: Context) {
         return runPlan(plan)
     }
     private suspend fun runPlan(plan: Plan): Reply {
-        var eff: Effect? = null; var fail = 0; val notes = ArrayList<String>()
+        var eff: Effect? = null; var fail = 0; val notes = ArrayList<String>(); var card: JSONObject? = null
         if (plan.cmds.isNotEmpty()) {
             snap = Snap(System.currentTimeMillis(), "Claude: ${plan.text}", Store.s.todos, Store.s.memos, Store.s.notes)
             for (c in plan.cmds) {
                 val m = understand(c)
                 if (m == null) { fail++; continue }
-                try { val rr = run(m, true); if (rr.effect != null) eff = rr.effect } catch (e: Exception) { fail++ }
+                val parts = if (m.op == "multi") m.list else listOf(m)
+                for (x in parts) {
+                    try {
+                        // Claude 가 시킨 일정은 확인 카드 없이 바로 캘린더에 넣어요 (시간이 있을 때)
+                        if (x.op == "event") {
+                            val p = Kt.parseWhen(x.a)
+                            if (p.hasTime && p.due != null && Store.s.account.signedIn) {
+                                val r = com.adeccokorea.omoki.data.Sync.addEvent(p.title, p.due, 60)
+                                if (r.ok) notes.add("· 📅 캘린더에 넣었어요: ${Kt.formatWhen(p.due, true)} ${p.title}") else { fail++; notes.add("· 캘린더에 못 넣었어요: ${r.error}") }
+                                continue
+                            }
+                        }
+                        val rr = run(x, true); if (rr.effect != null) eff = rr.effect; if (rr.card != null) card = rr.card
+                    } catch (e: Exception) { fail++ }
+                }
             }
         }
         for (a in plan.acts) {
@@ -403,7 +417,7 @@ class Assistant(private val ctx: Context) {
             } catch (e: Exception) { fail++ }
         }
         val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (plan.cmds.isNotEmpty()) "\n되돌리려면 '방금 거 취소해줘'" else "")
-        return Reply(("✨ " + plan.reply + tail).trim(), effect = eff, mood = if (fail > 0) "oops" else "happy")
+        return Reply(("✨ " + plan.reply + tail).trim(), card = card, effect = eff, mood = if (fail > 0) "oops" else "happy")
     }
     private fun isoOf(s: String): String? = try {
         val t = s.trim().replace('T', ' ')

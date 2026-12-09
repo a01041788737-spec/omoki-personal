@@ -1,11 +1,11 @@
 {
- "version": "3.26.1",
- "notes": "휴대폰: 업데이트 뒤 화면 위 오목이 다시 켜기 (권한이 꺼졌으면 바로 허용 화면으로) · / 명령 목록이 떠 있어도 그대로 계속 쓰기 (닫기 버튼, 정확한 명령은 그대로 보내기)",
+ "version": "3.26.2",
+ "notes": "휴대폰: Claude 에게 일정을 부탁하면 확인 카드 없이 바로 캘린더에 넣기 (시간 없으면 시간 고르기 카드 표시)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "ea3a32fe7342f03d7e7cc3e8c3d20fbe3528ceed0462ac22a19876439c4515aa"
+    "sha256": "35d51f0a49d82fe02ffdb28fe84360ddf90cc13eeb8164d21b0856ccb1043c9c"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.26.1",
+  "version": "3.26.2",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "315fbdce58545d8194569c00a5746d49a7db6097a6287936ab15eaabb57f26e8"
+    "sha256": "194a88f71c8c55a2cf168fcc9da020b2ea43e288291d17beae60a1f6f95218a1"
    },
    {
     "path": "dmg/background.png",
