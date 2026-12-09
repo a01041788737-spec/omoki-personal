@@ -1,0 +1,624 @@
+{
+ "version": "3.15.0",
+ "notes": "개인용 저장소로 이사, 메모장 접기 위치·크기 고침",
+ "windows": {
+  "files": [
+   {
+    "path": "Omoki.ps1",
+    "sha256": "107a54d340e3a6b625523ea8a7fa218c77e3bf37fc3cb06181518772e77e44a0"
+   },
+   {
+    "path": "README.txt",
+    "sha256": "26b93d71cd16696e24c8b63e65249a08d965c59e7df4ee846d19d947bb5083af"
+   },
+   {
+    "path": "google/Code.gs",
+    "sha256": "1119d6e34228403cd1bc9874f4aeba8482f3781149c84cb9202e25009119c653"
+   },
+   {
+    "path": "google/SETUP_GOOGLE.txt",
+    "sha256": "89e513b331826ee96cc1ca7a0e39f54d8a1f39c7d34a7962ee5141038cfb725b"
+   },
+   {
+    "path": "google/webapp_url.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "path": "launcher/OmokiLauncher.cs",
+    "sha256": "95b480920cea38adb1597e870e47c8d7d032f7cf545a29345f1e482ba0b6d2b0"
+   },
+   {
+    "path": "omoki.ico",
+    "sha256": "a53a1ac251b50556f579c086869f298a063dd4c59764767379ee95f4c5db1fe6"
+   },
+   {
+    "path": "sounds/chirp_alert.wav",
+    "sha256": "4b5e6a2ff4883370bec56ca773753447645b520be508bbe25a2a29de7dfd635c"
+   },
+   {
+    "path": "sounds/chirp_done.wav",
+    "sha256": "9590bb6286d279b4340270aceb3475e4f9702479f7bf7844f41ccfed53a0ee78"
+   },
+   {
+    "path": "sounds/chirp_happy.wav",
+    "sha256": "88dfb82f85e7cff3c0e597f7b84f3073da41043d07d35034f0ce587ad79855bc"
+   },
+   {
+    "path": "sounds/chirp_hello.wav",
+    "sha256": "7bc35ec12212d0607ccca4ba2bd395d3b5fa0a9fea917c772477e0116a1f9e4c"
+   },
+   {
+    "path": "sounds/chirp_mail.wav",
+    "sha256": "52702f697255353e730dc6c0b76400955cb5290bdb3c487b204070277a70870e"
+   },
+   {
+    "path": "sounds/chirp_oops.wav",
+    "sha256": "2dc3177545b190cc83ae83526d53ddafe8b2576a80082ce26a13bf8e7f6a069f"
+   },
+   {
+    "path": "sprites/blink1.png",
+    "sha256": "218a791248aa97e48344330ef4aff2220570f0f1c1bd3cbf0647d35ae2da4b06"
+   },
+   {
+    "path": "sprites/blink2.png",
+    "sha256": "8bcfb090d9eff07fa8a2a749934ec50c02954de84d647cda098f20908f95862f"
+   },
+   {
+    "path": "sprites/blink3.png",
+    "sha256": "f67bc57683265eb05136ef9d54507c42acfd973259c38f188bdcc2f42a5df053"
+   },
+   {
+    "path": "sprites/blink4.png",
+    "sha256": "92a53f1985dc53a29b6dfdfd987ce75285b224f30c9f7765975af8c014bc721b"
+   },
+   {
+    "path": "sprites/flap1.png",
+    "sha256": "f61757792f89b7f7464fbdb97d465d5261343dc3ed5b23353361cc3fbe07478e"
+   },
+   {
+    "path": "sprites/flap2.png",
+    "sha256": "72742f5c4e9e3f9ac8d5447023ed8df16840d8379b8e2a48000f58661560f3f8"
+   },
+   {
+    "path": "sprites/flap3.png",
+    "sha256": "ec842e0f2e37182f1147422a30789ff62e2c876fb97d27f5542459bf68a172f4"
+   },
+   {
+    "path": "sprites/flap4.png",
+    "sha256": "6f159e89df60d248ea8c74a8e2d22ab20bfd093cf2e032633c6a465ab9ff70d5"
+   },
+   {
+    "path": "sprites/flap5.png",
+    "sha256": "49dbff39c28d9d18a22738a0bdac8c56f68825fd59f8d69a3f713d241efe37ad"
+   },
+   {
+    "path": "sprites/flap6.png",
+    "sha256": "93b6346b7a40c41c011e8ac7aa3ea4574d3e1c7a7a235a336689e538a767c352"
+   },
+   {
+    "path": "sprites/flap7.png",
+    "sha256": "dd9d2398a678ed44c7eadb1fc0feba259036aa14575ee063eb77ca76ed877146"
+   },
+   {
+    "path": "sprites/flap8.png",
+    "sha256": "fd63b01c089e0bc0e3982847c5db284a4f4e45e2b74428c4fa51ebfccf2dc701"
+   },
+   {
+    "path": "sprites/icon.png",
+    "sha256": "509dec499c3f12c1c5d0a26d25273064726697bdc486196845633602909d8f28"
+   },
+   {
+    "path": "sprites/nest_empty.png",
+    "sha256": "85620f589cccfddf48e30634a8e5200baa6dcd26b08f36e0fb658eb6883e5447"
+   },
+   {
+    "path": "sprites/nest_sleep1.png",
+    "sha256": "f34eb05f5bc896c4cf95ba11e7e0a33b160a62abf4580294fc4aabb1b69b7987"
+   },
+   {
+    "path": "sprites/nest_sleep2.png",
+    "sha256": "e1cb40775d9dff7d4708ef2accd0357ca62a295483e54e812d98ae0716da36ba"
+   },
+   {
+    "path": "sprites/xmas/blink1.png",
+    "sha256": "3e2cc8cd040f9a2391c81f87ae60da569830ba5e4c7e96d62eb10ce93a6ae375"
+   },
+   {
+    "path": "sprites/xmas/blink2.png",
+    "sha256": "f59a7fdcbd97903681a2114cf3bc702bc982f44a23e66e0bff1ee220eab761e7"
+   },
+   {
+    "path": "sprites/xmas/blink3.png",
+    "sha256": "27aa5ad0fe6b4fd37522d197e2b02efd2dfa5e53441cf82d985a9974a5314eec"
+   },
+   {
+    "path": "sprites/xmas/blink4.png",
+    "sha256": "3bbda546dd42410ad9e789bd87c1518108661e7541afd1ecdc038b0dd4021059"
+   },
+   {
+    "path": "sprites/xmas/flap1.png",
+    "sha256": "4dbfa30f780ec188020093291911b0e049938ab774d25dc904c22da4ba33fbad"
+   },
+   {
+    "path": "sprites/xmas/flap2.png",
+    "sha256": "3599148ba6698a7bd9e584b2b7ea0c091ea9916639b123dd90e6a1bc91499066"
+   },
+   {
+    "path": "sprites/xmas/flap3.png",
+    "sha256": "c20ff1850840e08b5d7751f6d76fc6e19a7f076434d1ded92fbd8ada6c32c716"
+   },
+   {
+    "path": "sprites/xmas/flap4.png",
+    "sha256": "b2d299690dff629f1a260b5709a2c110b78e908f316f6ae33a85652e8288eea7"
+   },
+   {
+    "path": "sprites/xmas/flap5.png",
+    "sha256": "d981e592fbc07c720142e1caba692fc5cac04c27d99255323eab851f66728473"
+   },
+   {
+    "path": "sprites/xmas/flap6.png",
+    "sha256": "42a65754e6b822107ac7dac88315252b08907c75d395e753f66931ae659208d5"
+   },
+   {
+    "path": "sprites/xmas/flap7.png",
+    "sha256": "4eefae974d18b2885a527e2bf14331e8812757523daba59d886aa3b684ce04c6"
+   },
+   {
+    "path": "sprites/xmas/flap8.png",
+    "sha256": "0dba92ea93f52ebe8af6c5ef5de900e7934d785148b50231d214f12b0e3c104c"
+   },
+   {
+    "path": "start.vbs",
+    "sha256": "d9d75b882c8ac331443001a625447188f757c040dfc97f5fd0b9daabf056392c"
+   },
+   {
+    "path": "start_debug.bat",
+    "sha256": "e5269879ced61014a4cc809a93113b2386dc161962e8d3d3a77864fac311cb2d"
+   },
+   {
+    "path": "ui/assistant.json",
+    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+   },
+   {
+    "path": "ui/index.html",
+    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+   }
+  ]
+ },
+ "mac": {
+  "version": "3.15.0",
+  "shell": 11,
+  "res": [
+   {
+    "path": "core.js",
+    "sha256": "6e92b21b446bcea57f70bc7467c2e03aa790dd2eb7c70f1db0913c26079410e0"
+   },
+   {
+    "path": "sounds/chirp_alert.wav",
+    "sha256": "4b5e6a2ff4883370bec56ca773753447645b520be508bbe25a2a29de7dfd635c"
+   },
+   {
+    "path": "sounds/chirp_done.wav",
+    "sha256": "9590bb6286d279b4340270aceb3475e4f9702479f7bf7844f41ccfed53a0ee78"
+   },
+   {
+    "path": "sounds/chirp_happy.wav",
+    "sha256": "88dfb82f85e7cff3c0e597f7b84f3073da41043d07d35034f0ce587ad79855bc"
+   },
+   {
+    "path": "sounds/chirp_hello.wav",
+    "sha256": "7bc35ec12212d0607ccca4ba2bd395d3b5fa0a9fea917c772477e0116a1f9e4c"
+   },
+   {
+    "path": "sounds/chirp_mail.wav",
+    "sha256": "52702f697255353e730dc6c0b76400955cb5290bdb3c487b204070277a70870e"
+   },
+   {
+    "path": "sounds/chirp_oops.wav",
+    "sha256": "2dc3177545b190cc83ae83526d53ddafe8b2576a80082ce26a13bf8e7f6a069f"
+   },
+   {
+    "path": "sprites/blink1.png",
+    "sha256": "218a791248aa97e48344330ef4aff2220570f0f1c1bd3cbf0647d35ae2da4b06"
+   },
+   {
+    "path": "sprites/blink2.png",
+    "sha256": "8bcfb090d9eff07fa8a2a749934ec50c02954de84d647cda098f20908f95862f"
+   },
+   {
+    "path": "sprites/blink3.png",
+    "sha256": "f67bc57683265eb05136ef9d54507c42acfd973259c38f188bdcc2f42a5df053"
+   },
+   {
+    "path": "sprites/blink4.png",
+    "sha256": "92a53f1985dc53a29b6dfdfd987ce75285b224f30c9f7765975af8c014bc721b"
+   },
+   {
+    "path": "sprites/flap1.png",
+    "sha256": "f61757792f89b7f7464fbdb97d465d5261343dc3ed5b23353361cc3fbe07478e"
+   },
+   {
+    "path": "sprites/flap2.png",
+    "sha256": "72742f5c4e9e3f9ac8d5447023ed8df16840d8379b8e2a48000f58661560f3f8"
+   },
+   {
+    "path": "sprites/flap3.png",
+    "sha256": "ec842e0f2e37182f1147422a30789ff62e2c876fb97d27f5542459bf68a172f4"
+   },
+   {
+    "path": "sprites/flap4.png",
+    "sha256": "6f159e89df60d248ea8c74a8e2d22ab20bfd093cf2e032633c6a465ab9ff70d5"
+   },
+   {
+    "path": "sprites/flap5.png",
+    "sha256": "49dbff39c28d9d18a22738a0bdac8c56f68825fd59f8d69a3f713d241efe37ad"
+   },
+   {
+    "path": "sprites/flap6.png",
+    "sha256": "93b6346b7a40c41c011e8ac7aa3ea4574d3e1c7a7a235a336689e538a767c352"
+   },
+   {
+    "path": "sprites/flap7.png",
+    "sha256": "dd9d2398a678ed44c7eadb1fc0feba259036aa14575ee063eb77ca76ed877146"
+   },
+   {
+    "path": "sprites/flap8.png",
+    "sha256": "fd63b01c089e0bc0e3982847c5db284a4f4e45e2b74428c4fa51ebfccf2dc701"
+   },
+   {
+    "path": "sprites/icon.png",
+    "sha256": "509dec499c3f12c1c5d0a26d25273064726697bdc486196845633602909d8f28"
+   },
+   {
+    "path": "sprites/nest_empty.png",
+    "sha256": "85620f589cccfddf48e30634a8e5200baa6dcd26b08f36e0fb658eb6883e5447"
+   },
+   {
+    "path": "sprites/nest_sleep1.png",
+    "sha256": "f34eb05f5bc896c4cf95ba11e7e0a33b160a62abf4580294fc4aabb1b69b7987"
+   },
+   {
+    "path": "sprites/nest_sleep2.png",
+    "sha256": "e1cb40775d9dff7d4708ef2accd0357ca62a295483e54e812d98ae0716da36ba"
+   },
+   {
+    "path": "sprites/xmas/blink1.png",
+    "sha256": "3e2cc8cd040f9a2391c81f87ae60da569830ba5e4c7e96d62eb10ce93a6ae375"
+   },
+   {
+    "path": "sprites/xmas/blink2.png",
+    "sha256": "f59a7fdcbd97903681a2114cf3bc702bc982f44a23e66e0bff1ee220eab761e7"
+   },
+   {
+    "path": "sprites/xmas/blink3.png",
+    "sha256": "27aa5ad0fe6b4fd37522d197e2b02efd2dfa5e53441cf82d985a9974a5314eec"
+   },
+   {
+    "path": "sprites/xmas/blink4.png",
+    "sha256": "3bbda546dd42410ad9e789bd87c1518108661e7541afd1ecdc038b0dd4021059"
+   },
+   {
+    "path": "sprites/xmas/flap1.png",
+    "sha256": "4dbfa30f780ec188020093291911b0e049938ab774d25dc904c22da4ba33fbad"
+   },
+   {
+    "path": "sprites/xmas/flap2.png",
+    "sha256": "3599148ba6698a7bd9e584b2b7ea0c091ea9916639b123dd90e6a1bc91499066"
+   },
+   {
+    "path": "sprites/xmas/flap3.png",
+    "sha256": "c20ff1850840e08b5d7751f6d76fc6e19a7f076434d1ded92fbd8ada6c32c716"
+   },
+   {
+    "path": "sprites/xmas/flap4.png",
+    "sha256": "b2d299690dff629f1a260b5709a2c110b78e908f316f6ae33a85652e8288eea7"
+   },
+   {
+    "path": "sprites/xmas/flap5.png",
+    "sha256": "d981e592fbc07c720142e1caba692fc5cac04c27d99255323eab851f66728473"
+   },
+   {
+    "path": "sprites/xmas/flap6.png",
+    "sha256": "42a65754e6b822107ac7dac88315252b08907c75d395e753f66931ae659208d5"
+   },
+   {
+    "path": "sprites/xmas/flap7.png",
+    "sha256": "4eefae974d18b2885a527e2bf14331e8812757523daba59d886aa3b684ce04c6"
+   },
+   {
+    "path": "sprites/xmas/flap8.png",
+    "sha256": "0dba92ea93f52ebe8af6c5ef5de900e7934d785148b50231d214f12b0e3c104c"
+   },
+   {
+    "path": "ui/assistant.json",
+    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+   },
+   {
+    "path": "ui/index.html",
+    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+   },
+   {
+    "path": "webapp_url.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   }
+  ],
+  "src": [
+   {
+    "path": "README_MAC.txt",
+    "sha256": "5c41c8eecc83b7ded420ea71a1bd408510d6c23b34f15242d01a5bfd7c41430e"
+   },
+   {
+    "path": "VERSION",
+    "sha256": "8effb955f195345405c0cf4d0fb35f65165b59f444ad1a5fd9ff1ca9194fde29"
+   },
+   {
+    "path": "dmg/background.png",
+    "sha256": "32d2ecd79740ad85cb70fa5cf0031d2165c4177643837545cb49fbcee168a3cb"
+   },
+   {
+    "path": "dmg/background@2x.png",
+    "sha256": "a42812a690a67773a2a58e7d04b46ed07e0c730eab5c47f0f7f3560aaf09533c"
+   },
+   {
+    "path": "google/Code.gs",
+    "sha256": "1119d6e34228403cd1bc9874f4aeba8482f3781149c84cb9202e25009119c653"
+   },
+   {
+    "path": "install.command",
+    "sha256": "c5355c456ec3c66f858d7035016b516388d39d08a24d80c6d755381284434b8f"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_128x128.png",
+    "sha256": "53f3e661fbd1366c82806c1b21f5ebdd580a2a72b3b5c6106c742a0cbb73da63"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_128x128@2x.png",
+    "sha256": "14e0f6fef5f8d7b70c0b217d54d5cafdd2936151174b426cbfd1eceb10aa4800"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_16x16.png",
+    "sha256": "4c193c6af409a3f28bd9b6d93c20b938d59efdec681d0468d9346b9673ff8e77"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_16x16@2x.png",
+    "sha256": "df2244fb369b93a9e7bb37f9d8f0cb8e93f704e2c936abccbbdbc440cb6aa405"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_256x256.png",
+    "sha256": "14e0f6fef5f8d7b70c0b217d54d5cafdd2936151174b426cbfd1eceb10aa4800"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_256x256@2x.png",
+    "sha256": "270a14b42f5fe28ac36583734e6642bc288c089e7f7af72820db7dabe7cac099"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_32x32.png",
+    "sha256": "df2244fb369b93a9e7bb37f9d8f0cb8e93f704e2c936abccbbdbc440cb6aa405"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_32x32@2x.png",
+    "sha256": "9775f6d7b7a8067c5959b58d690635a8793cd79b030b6dd37df7f8d477b292f9"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_512x512.png",
+    "sha256": "270a14b42f5fe28ac36583734e6642bc288c089e7f7af72820db7dabe7cac099"
+   },
+   {
+    "path": "res/Omoki.iconset/icon_512x512@2x.png",
+    "sha256": "6b1752781edbb1ace81a24f15133d11d1ba0099cf64806b702b3587c03767c57"
+   },
+   {
+    "path": "res/core.js",
+    "sha256": "6e92b21b446bcea57f70bc7467c2e03aa790dd2eb7c70f1db0913c26079410e0"
+   },
+   {
+    "path": "res/sounds/chirp_alert.wav",
+    "sha256": "4b5e6a2ff4883370bec56ca773753447645b520be508bbe25a2a29de7dfd635c"
+   },
+   {
+    "path": "res/sounds/chirp_done.wav",
+    "sha256": "9590bb6286d279b4340270aceb3475e4f9702479f7bf7844f41ccfed53a0ee78"
+   },
+   {
+    "path": "res/sounds/chirp_happy.wav",
+    "sha256": "88dfb82f85e7cff3c0e597f7b84f3073da41043d07d35034f0ce587ad79855bc"
+   },
+   {
+    "path": "res/sounds/chirp_hello.wav",
+    "sha256": "7bc35ec12212d0607ccca4ba2bd395d3b5fa0a9fea917c772477e0116a1f9e4c"
+   },
+   {
+    "path": "res/sounds/chirp_mail.wav",
+    "sha256": "52702f697255353e730dc6c0b76400955cb5290bdb3c487b204070277a70870e"
+   },
+   {
+    "path": "res/sounds/chirp_oops.wav",
+    "sha256": "2dc3177545b190cc83ae83526d53ddafe8b2576a80082ce26a13bf8e7f6a069f"
+   },
+   {
+    "path": "res/sprites/blink1.png",
+    "sha256": "218a791248aa97e48344330ef4aff2220570f0f1c1bd3cbf0647d35ae2da4b06"
+   },
+   {
+    "path": "res/sprites/blink2.png",
+    "sha256": "8bcfb090d9eff07fa8a2a749934ec50c02954de84d647cda098f20908f95862f"
+   },
+   {
+    "path": "res/sprites/blink3.png",
+    "sha256": "f67bc57683265eb05136ef9d54507c42acfd973259c38f188bdcc2f42a5df053"
+   },
+   {
+    "path": "res/sprites/blink4.png",
+    "sha256": "92a53f1985dc53a29b6dfdfd987ce75285b224f30c9f7765975af8c014bc721b"
+   },
+   {
+    "path": "res/sprites/flap1.png",
+    "sha256": "f61757792f89b7f7464fbdb97d465d5261343dc3ed5b23353361cc3fbe07478e"
+   },
+   {
+    "path": "res/sprites/flap2.png",
+    "sha256": "72742f5c4e9e3f9ac8d5447023ed8df16840d8379b8e2a48000f58661560f3f8"
+   },
+   {
+    "path": "res/sprites/flap3.png",
+    "sha256": "ec842e0f2e37182f1147422a30789ff62e2c876fb97d27f5542459bf68a172f4"
+   },
+   {
+    "path": "res/sprites/flap4.png",
+    "sha256": "6f159e89df60d248ea8c74a8e2d22ab20bfd093cf2e032633c6a465ab9ff70d5"
+   },
+   {
+    "path": "res/sprites/flap5.png",
+    "sha256": "49dbff39c28d9d18a22738a0bdac8c56f68825fd59f8d69a3f713d241efe37ad"
+   },
+   {
+    "path": "res/sprites/flap6.png",
+    "sha256": "93b6346b7a40c41c011e8ac7aa3ea4574d3e1c7a7a235a336689e538a767c352"
+   },
+   {
+    "path": "res/sprites/flap7.png",
+    "sha256": "dd9d2398a678ed44c7eadb1fc0feba259036aa14575ee063eb77ca76ed877146"
+   },
+   {
+    "path": "res/sprites/flap8.png",
+    "sha256": "fd63b01c089e0bc0e3982847c5db284a4f4e45e2b74428c4fa51ebfccf2dc701"
+   },
+   {
+    "path": "res/sprites/icon.png",
+    "sha256": "509dec499c3f12c1c5d0a26d25273064726697bdc486196845633602909d8f28"
+   },
+   {
+    "path": "res/sprites/nest_empty.png",
+    "sha256": "85620f589cccfddf48e30634a8e5200baa6dcd26b08f36e0fb658eb6883e5447"
+   },
+   {
+    "path": "res/sprites/nest_sleep1.png",
+    "sha256": "f34eb05f5bc896c4cf95ba11e7e0a33b160a62abf4580294fc4aabb1b69b7987"
+   },
+   {
+    "path": "res/sprites/nest_sleep2.png",
+    "sha256": "e1cb40775d9dff7d4708ef2accd0357ca62a295483e54e812d98ae0716da36ba"
+   },
+   {
+    "path": "res/sprites/xmas/blink1.png",
+    "sha256": "3e2cc8cd040f9a2391c81f87ae60da569830ba5e4c7e96d62eb10ce93a6ae375"
+   },
+   {
+    "path": "res/sprites/xmas/blink2.png",
+    "sha256": "f59a7fdcbd97903681a2114cf3bc702bc982f44a23e66e0bff1ee220eab761e7"
+   },
+   {
+    "path": "res/sprites/xmas/blink3.png",
+    "sha256": "27aa5ad0fe6b4fd37522d197e2b02efd2dfa5e53441cf82d985a9974a5314eec"
+   },
+   {
+    "path": "res/sprites/xmas/blink4.png",
+    "sha256": "3bbda546dd42410ad9e789bd87c1518108661e7541afd1ecdc038b0dd4021059"
+   },
+   {
+    "path": "res/sprites/xmas/flap1.png",
+    "sha256": "4dbfa30f780ec188020093291911b0e049938ab774d25dc904c22da4ba33fbad"
+   },
+   {
+    "path": "res/sprites/xmas/flap2.png",
+    "sha256": "3599148ba6698a7bd9e584b2b7ea0c091ea9916639b123dd90e6a1bc91499066"
+   },
+   {
+    "path": "res/sprites/xmas/flap3.png",
+    "sha256": "c20ff1850840e08b5d7751f6d76fc6e19a7f076434d1ded92fbd8ada6c32c716"
+   },
+   {
+    "path": "res/sprites/xmas/flap4.png",
+    "sha256": "b2d299690dff629f1a260b5709a2c110b78e908f316f6ae33a85652e8288eea7"
+   },
+   {
+    "path": "res/sprites/xmas/flap5.png",
+    "sha256": "d981e592fbc07c720142e1caba692fc5cac04c27d99255323eab851f66728473"
+   },
+   {
+    "path": "res/sprites/xmas/flap6.png",
+    "sha256": "42a65754e6b822107ac7dac88315252b08907c75d395e753f66931ae659208d5"
+   },
+   {
+    "path": "res/sprites/xmas/flap7.png",
+    "sha256": "4eefae974d18b2885a527e2bf14331e8812757523daba59d886aa3b684ce04c6"
+   },
+   {
+    "path": "res/sprites/xmas/flap8.png",
+    "sha256": "0dba92ea93f52ebe8af6c5ef5de900e7934d785148b50231d214f12b0e3c104c"
+   },
+   {
+    "path": "res/ui/assistant.json",
+    "sha256": "41dcd5c7ac2ce7925bb3220620122673c4f50136d9b8fe896739f2a605d970d6"
+   },
+   {
+    "path": "res/ui/index.html",
+    "sha256": "b31d2b806dfb2ce2d35f95f0f6dcc62e22ce52efe4c230c3ba87508d9886d047"
+   },
+   {
+    "path": "res/webapp_url.txt",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+   },
+   {
+    "path": "scripts/build_app.sh",
+    "sha256": "5621d72b6bd73dbe061049af75c319df8713c8627de6e11b57019a105c2b4b3b"
+   },
+   {
+    "path": "src/App.swift",
+    "sha256": "b4be533a5857ffa92fc4fa38cde48045114e393c0a1196e4eca5b074fe61e394"
+   },
+   {
+    "path": "src/Bird.swift",
+    "sha256": "50a88c4dcebf06cef70a0cd3aadccfd75722f8539dc9dff38c2be14bcc3c70a3"
+   },
+   {
+    "path": "src/Bubble.swift",
+    "sha256": "363604be11dd9cd5ef3ea55a1b3dcc009b508cdc9236ce2f7ed7fab32ebb3eee"
+   },
+   {
+    "path": "src/Core.swift",
+    "sha256": "c23efeb4fb1d63934802da4b7477c290788f34147cf2a88a2a9e6a48eefe4b43"
+   },
+   {
+    "path": "src/Hotkey.swift",
+    "sha256": "6039d29f3e778b2bfb58ab6e04c2f36c63ac6f58a465ba495f68f88bb3b40c63"
+   },
+   {
+    "path": "src/Link.swift",
+    "sha256": "d6b9814aeb76fed26e84eb349cd20b52859af9e21361e8ef380f7a8088894fb8"
+   },
+   {
+    "path": "src/Notebook.swift",
+    "sha256": "a246a6674197640e60bb55691d4c16ead69d5e154d29cc4b4f37853aa8a8a5f7"
+   },
+   {
+    "path": "src/Quick.swift",
+    "sha256": "c3ff9a6705a56bfa1d4a91e3841d9355cbc2658abcc016c6368a634f1d943eb4"
+   },
+   {
+    "path": "src/Server.swift",
+    "sha256": "c48be844f3d08d765c4c2e26aef2a89842db6cacad7b4f8181cb40c47e668493"
+   },
+   {
+    "path": "src/Sys.swift",
+    "sha256": "079d31f2c6d378cbb2fd1655f8d6d248f6c6edef803e03d56ca12f638079bef5"
+   },
+   {
+    "path": "src/Updater.swift",
+    "sha256": "a4a6849f4388fa7a5ac560047333bd8bd4747200dba770734d339428319f8322"
+   },
+   {
+    "path": "src/Util.swift",
+    "sha256": "2b5f648ab1659ad9701b507ba64a34e28812b1fdd783916f9da72cf70624c954"
+   },
+   {
+    "path": "src/Widget.swift",
+    "sha256": "dae2a72099b433a5358502ca694025b4e5c34736fd32b6143ea9df2e520f7083"
+   },
+   {
+    "path": "src/main.swift",
+    "sha256": "c135202023893bc393e300f173fddf8229082bc1645f0be474fa61c5404baf91"
+   }
+  ]
+ }
+}

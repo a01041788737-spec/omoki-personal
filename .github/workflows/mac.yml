@@ -1,0 +1,79 @@
+name: mac-app
+
+on:
+  push:
+    branches: [main]
+    paths: ['mac/**', '.github/workflows/mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel   # arm64 서버가 붐벼서 인텔 서버에서 만들어요 (결과는 애플 칩·인텔 둘 다 됨)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 서명 인증서 준비 (있을 때만)
+        env:
+          P12: ${{ secrets.MAC_CERT_P12 }}
+          PASS: ${{ secrets.MAC_CERT_PASS }}
+        run: |
+          if [ -z "$P12" ]; then echo "::warning::서명 인증서가 없어 임시 서명으로 만들어요 (업데이트 때 맥 권한이 풀려요)"; exit 0; fi
+          KC="$RUNNER_TEMP/omoki.keychain-db"; KP=$(openssl rand -hex 12)
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/c.p12"
+          security create-keychain -p "$KP" "$KC"
+          security set-keychain-settings "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/c.p12" -k "$KC" -P "$PASS" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KP" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          security find-certificate -c "Omoki Code Signing" -p "$KC" > "$RUNNER_TEMP/c.pem"
+          sudo security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$RUNNER_TEMP/c.pem"
+          rm -f "$RUNNER_TEMP/c.p12"
+          security find-identity -v -p codesigning "$KC"
+          echo "OMOKI_SIGN_ID=Omoki Code Signing" >> "$GITHUB_ENV"
+
+      - name: Build app (arm64 + x86_64)
+        run: |
+          set -o pipefail
+          bash mac/scripts/build_app.sh "$PWD/dist" arm64 x86_64 2>&1 | tee build.log || {
+            grep -E "^/.*\.swift:[0-9]+:[0-9]+: error:" build.log | sort -u | head -40 | while IFS= read -r line; do
+              f=$(echo "$line" | cut -d: -f1 | sed "s#^$PWD/##"); l=$(echo "$line" | cut -d: -f2); c=$(echo "$line" | cut -d: -f3)
+              m=$(echo "$line" | cut -d: -f5- | sed 's/%/%25/g')
+              echo "::error file=$f,line=$l,col=$c::$m"
+            done
+            exit 1
+          }
+
+      - name: Make DMG and update zip
+        run: |
+          VER=$(tr -d '[:space:]' < mac/VERSION)
+          SH=$(grep -Eo 'shellVersion = [0-9]+' mac/src/Updater.swift | grep -Eo '[0-9]+')
+          mkdir -p out dmgroot
+          cp -R dist/Omoki.app dmgroot/
+          # 배경(화살표 안내)이 있는 설치 창. 안 되면 예전처럼 단순한 DMG
+          tiffutil -cathidpicheck mac/dmg/background.png mac/dmg/background@2x.png -out dmg_bg.tiff
+          brew install create-dmg >/dev/null 2>&1 || true
+          if ! create-dmg --volname "오목이 설치" --background dmg_bg.tiff --window-pos 200 120 --window-size 660 420 \
+                --icon-size 112 --text-size 13 --icon "Omoki.app" 165 205 --hide-extension "Omoki.app" \
+                --app-drop-link 495 205 out/Omoki.dmg dmgroot/; then
+            echo "::warning::create-dmg 실패 - 단순 DMG 로 만들어요"
+            rm -f out/Omoki.dmg
+            ln -s /Applications dmgroot/Applications
+            hdiutil create -volname "Omoki" -srcfolder dmgroot -ov -format UDZO out/Omoki.dmg
+          fi
+          ditto -c -k --keepParent dist/Omoki.app out/Omoki-app.zip
+          shasum -a 256 out/Omoki-app.zip | cut -d' ' -f1 > out/Omoki-app.zip.sha256
+          echo "$VER $SH" > out/Omoki-app.version
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          ls -la out
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete "v$VER" -y --cleanup-tag || true
+          gh release create "v$VER" out/* --latest --title "오목이 v$VER" \
+            --notes "맥: Omoki.dmg 를 열고 오목이를 응용 프로그램 폴더로 끌어다 놓으세요. 처음 열 때는 우클릭 → 열기. 윈도우 설치는 저장소 첫 화면 안내를 봐 주세요."
