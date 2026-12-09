@@ -106,6 +106,7 @@ class PetService : Service() {
     override fun onCreate() {
         super.onCreate()
         Store.init(this)
+        Store.setPref("petErr", "")   // 새로 시작하면 예전 문제 기록은 지워요
         cur = this
         wm = getSystemService(WindowManager::class.java)
         startFg()
@@ -257,7 +258,8 @@ class PetService : Service() {
             St.IDLE -> {
                 bird.rotation = 0f
                 bird.translationY = sin(tick * 0.12).toFloat() * dp(1.5f)   // 숨쉬기
-                if (now >= blinkAt) { val i = ((now - blinkAt) / 70).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(R.drawable.bird_blink1); blinkAt = now + Random.nextLong(1500, 4500) } }
+                if (blinkAt == 0L) blinkAt = now + 1500
+                if (now >= blinkAt) { val i = ((now - blinkAt) / 70L).coerceIn(0L, 1000L).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(R.drawable.bird_blink1); blinkAt = now + Random.nextLong(1500, 4500) } }
                 if (now >= until) {
                     if ((hour >= 23 || hour < 7) && Random.nextInt(4) == 0) { st = St.SLEEP; until = now + Random.nextLong(60_000, 180_000); return }
                     when (Random.nextInt(100)) {

@@ -1,11 +1,11 @@
 {
- "version": "3.24.1",
- "notes": "화면 위 오목이가 더 활발하게: 콩콩 걷기·날아다니기·제자리 뛰기·두리번·숨쉬기 (더 자주, 더 빠르게)",
+ "version": "3.24.2",
+ "notes": "화면 위 오목이가 멈춰 있던 문제 고침 (눈 깜빡임 계산 오류로 움직임이 멈췄어요)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "d5f3ceae8fc8a9fedd6e63798d7f2f2cfc77c1f79df2d1ee98dff789af348899"
+    "sha256": "3b4ed9e3aaebf0eb6cdbb7a77dd7c97ee8128edf769433c596419f9aae908570"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.24.1",
+  "version": "3.24.2",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "cfac38d5eec78734069960faaff27c5ec0623b53cc773ee8a5d0663d37fb18d1"
+    "sha256": "e66b40ed1bd96d9633f75e17c7774a52f6a5316e62f816b26934d5bb20dfce16"
    },
    {
     "path": "dmg/background.png",
