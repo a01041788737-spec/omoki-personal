@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.WbSunny
@@ -61,6 +62,7 @@ import com.adeccokorea.omoki.data.Sync
 import com.adeccokorea.omoki.data.Store
 import com.adeccokorea.omoki.ui.AppVm
 import com.adeccokorea.omoki.ui.C
+import com.adeccokorea.omoki.ui.CalendarScreen
 import com.adeccokorea.omoki.ui.ChatScreen
 import com.adeccokorea.omoki.ui.MicBus
 import com.adeccokorea.omoki.ui.NoteEditor
