@@ -1,11 +1,11 @@
 {
- "version": "3.17.0",
- "notes": "개인 구글 서버 연결, Claude 대화 비서(앞 대화 기억·긴 답 전체 보기·메모 요약), PC 키를 휴대폰과 자동 공유",
+ "version": "3.18.0",
+ "notes": "혼자 쓰기: 아이디 없이 내 구글 계정으로 로그인",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "9de00440a12e7280a397155f97be5b3687bc87761c0c6cce9704be821af16238"
+    "sha256": "0eff11d65ea5b1178ef259e885412647145c8da45c74a1b2fd9a5c9931bf795d"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "2853ab3138554734884ebe7ca42cbd17d8c1ca65e0e5308250073286313a7b5d"
+    "sha256": "c03e0225fc84319ec12dd022dd4c1bd9ca6a0754392d527aff00012d204703ea"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -181,12 +181,12 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
+    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
    }
   ]
  },
  "mac": {
-  "version": "3.17.0",
+  "version": "3.18.0",
   "shell": 11,
   "res": [
    {
@@ -335,7 +335,7 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
+    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "94d83ccbb569a55bb3ab8e477730032f40e26cf9ff5697ab432dde12c1e7157f"
+    "sha256": "16f9921768206ce7a5b5dfff0e133c4ff8d19146be39fc6f48f1bd39c60ef720"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "2853ab3138554734884ebe7ca42cbd17d8c1ca65e0e5308250073286313a7b5d"
+    "sha256": "c03e0225fc84319ec12dd022dd4c1bd9ca6a0754392d527aff00012d204703ea"
    },
    {
     "path": "install.command",
@@ -553,7 +553,7 @@
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
+    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
    },
    {
     "path": "res/webapp_url.txt",

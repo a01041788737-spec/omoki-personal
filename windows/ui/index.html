@@ -545,9 +545,9 @@ function gPages(){
      <ol class="gl"><li><div>오목이를 <b>누르면</b> 이 수첩이 열려요<small>드래그하면 원하는 곳으로 옮길 수 있어요</small></div></li>
      <li><div><b>오른쪽 클릭</b>하면 메뉴가 나와요<small>숨기기 · 집중 타이머 · 업데이트 확인 · 종료</small></div></li>
      <li><div>한동안 안 쓰면 오른쪽 아래 <b>둥지에 들어가 자요</b><small>${hk} 를 누르면 다시 나와요</small></div></li></ol>`,
-    `<div class="gstep">1단계 · 로그인</div><h2>관리자에게 받은 아이디로 로그인해요</h2>
-     <ol class="gl"><li><div>아래 칸에 <b>아이디</b>를 넣고 [로그인]<small>회사 메일 앞부분이에요 (예: adc_honggildong)</small></div></li>
-     <li><div>뜨는 창에서 <b>회사 구글 계정</b>으로 로그인<small>비밀번호는 오목이가 보거나 저장하지 않아요</small></div></li>
+    `<div class="gstep">1단계 · 로그인</div><h2>내 구글 계정으로 로그인해요</h2>
+     <ol class="gl"><li><div>아래 [로그인]을 눌러요<small>아이디는 필요 없어요</small></div></li>
+     <li><div>뜨는 창에서 <b>오목이 서버를 만든 내 구글 계정</b>으로 로그인<small>비밀번호는 오목이가 보거나 저장하지 않아요</small></div></li>
      <li><div>권한 확인 화면에서 <b>[허용]</b><small>'연결됐어요!'가 나오면 창이 저절로 닫혀요</small></div></li></ol>
      <div class="glogin" id="gLogin"></div>
      <p style="margin-top:10px">로그인은 기기마다 한 번만 하면 돼요. 나중에 수첩 &gt; 설정에서도 할 수 있어요.</p>`,
@@ -586,8 +586,7 @@ function drawGuideLogin(){
   if (box.dataset.k === k) return; box.dataset.k = k;
   box.innerHTML = S.gas.account && S.gas.accountEmail
     ? `<div class="status-line ok">로그인됐어요 · ${esc(S.gas.accountName || S.gas.account)} (${esc(S.gas.accountEmail)})</div>`
-    : `<div class="field"><label for="gId">아이디</label><input id="gId" placeholder="관리자에게 받은 아이디" autocomplete="off" spellcheck="false" value="${esc(S.gas.account || '')}"></div>
-       <button class="btn primary" data-act="gLogin" style="justify-content:center;padding:11px">${S.gas.loginOpen ? '로그인 창 다시 열기' : '로그인'}</button>`;
+    : `<button class="btn primary" data-act="gLogin" style="justify-content:center;padding:11px">${S.gas.loginOpen ? '로그인 창 다시 열기' : '로그인'}</button>`;
 }
 function drawGuidePerms(){
   const box = $('gPerms'); if (!box) return;
@@ -624,7 +623,7 @@ function vWelcome(){
       <div><code>내일 3시 회의</code><span>적으면 할 일·일정·메모를 알아서 골라요</span></div>
       <div><code>/집중 · =계산 · /캡처</code><span>빠른 입력에서 바로 실행</span></div>
     </div>
-    <div class="note">관리자에게 받은 아이디로 로그인하면 일정 알림과 새 메일 알림도 받을 수 있어요. 새 버전은 오목이가 알아서 업데이트해요.</div>
+    <div class="note">내 구글 계정으로 로그인하면 일정 알림과 새 메일 알림도 받을 수 있어요. 새 버전은 오목이가 알아서 업데이트해요.</div>
     <div class="actions" style="margin:0">${S.gas.ready ? '' : '<button class="btn primary" data-act="tab" data-tab="set">로그인하기</button>'}<button class="btn" data-act="guide">사용 방법 보기</button><button class="btn" data-act="welcomeDone">알겠어요</button></div></div>`;
 }
 function vStatus(){
@@ -834,7 +833,7 @@ function renderSet(){
     m.innerHTML = `<div class="section"><div class="sec-head"><h2>로그인 · 구글 캘린더 · 지메일</h2></div><div class="form">
       <div id="acctBox"></div>
       <div id="gasStatus" class="status-line"></div>
-      <div class="note">관리자에게 받은 아이디로 로그인하면 회사 구글 계정 로그인 창이 떠요. 로그인과 권한 허용을 마치면 자동으로 연결돼요. 일정·메일은 읽기만 하고, 여기서 추가한 일정만 캘린더에 새로 만들어요.</div>
+      <div class="note">로그인을 누르면 구글 로그인 창이 떠요. 내 구글 계정으로 로그인하고 권한을 허용하면 자동으로 연결돼요. 일정·메일은 읽기만 하고, 여기서 추가한 일정만 캘린더에 새로 만들어요.</div>
       <details class="note"><summary>고급: 연결 주소</summary>
       <div class="field" style="margin-top:6px"><input id="gasUrl" placeholder="https://script.google.com/.../exec" value="${esc(S.gas.url)}"></div>
       <button class="btn" data-act="connect" style="align-self:flex-start;margin-top:6px">주소 저장</button></details></div></div>
@@ -903,7 +902,7 @@ function renderSet(){
     ab.innerHTML = S.gas.account
       ? `<div class="acct"><div class="av">${esc((S.gas.accountName || S.gas.account).slice(0, 1).toUpperCase())}</div><div class="main"><div><b>${esc(S.gas.accountName || S.gas.account)}</b> <span class="sub">· ${esc(S.gas.account)}</span></div><div class="sub">${esc(S.gas.accountEmail || '구글 계정 연결 확인 중')}</div></div></div>
          <div class="actions" style="margin:0"><button class="btn" data-act="relogin">다시 로그인</button><button class="btn ghost" data-act="logout">로그아웃</button></div>`
-      : `<div class="two"><div class="field"><label for="acId">아이디</label><input id="acId" placeholder="관리자에게 받은 아이디" autocomplete="off" spellcheck="false"></div><div></div></div>
+      : `<div class="note">내 구글 계정(오목이 서버 주인 계정)으로 로그인하면 바로 연결돼요.</div>
          <button class="btn primary" data-act="login" style="justify-content:center;padding:11px">${S.gas.loginOpen ? '로그인 창 다시 열기' : '로그인'}</button>
          <button class="btn ghost" data-act="loginBrowser" style="align-self:flex-start;font-size:12px">로그인 창에서 구글 로그인이 막히면: 크롬으로 로그인</button>`;
   }
@@ -1105,9 +1104,7 @@ document.addEventListener('click', async e => {
     case 'gPerms': r = await api('/api/open', {what: 'perms'}); break;
     case 'gRelaunch': r = await api('/api/open', {what: 'relaunch'}); break;
     case 'gLogin': {
-      const id = ($('gId') && $('gId').value.trim()) || '';
-      if (!id){ toast('아이디를 적어 주세요'); if ($('gId')) $('gId').focus(); return; }
-      r = await api('/api/account', {op: 'login', id}); break;
+      r = await api('/api/account', {op: 'login', id: 'me'}); break;
     }
     case 'sync': r = await api('/api/sync', {}); break;
     case 'toggle': r = await api('/api/todo', {op: 'toggle', id}); break;
@@ -1129,16 +1126,12 @@ document.addEventListener('click', async e => {
       break;
     }
     case 'login': {
-      const id = ($('acId') && $('acId').value.trim()) || '';
-      if (!id){ toast('아이디를 적어 주세요'); if ($('acId')) $('acId').focus(); return; }
-      r = await api('/api/account', {op: 'login', id}); break;
+      r = await api('/api/account', {op: 'login', id: 'me'}); break;
     }
     case 'loginBrowser': {
-      const id = ($('acId') && $('acId').value.trim()) || '';
-      if (!id){ toast('아이디를 적어 주세요'); if ($('acId')) $('acId').focus(); return; }
-      r = await api('/api/account', {op: 'loginBrowser', id}); break;
+      r = await api('/api/account', {op: 'loginBrowser', id: 'me'}); break;
     }
-    case 'relogin': r = await api('/api/account', {op: 'login', id: S.gas.account}); break;
+    case 'relogin': r = await api('/api/account', {op: 'login', id: 'me'}); break;
     case 'logout': if (!(await ask('로그아웃할까요?', '캘린더·메일 연결이 끊겨요. (할 일·메모는 그대로예요)', '로그아웃'))) return; r = await api('/api/account', {op: 'logout'}); break;
     case 'connect': {
       const url = $('gasUrl').value.trim();

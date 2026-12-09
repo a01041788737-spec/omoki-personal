@@ -151,7 +151,6 @@ fun SettingsScreen(st: AppState, vm: AppVm) {
                         Btn("업데이트 확인", modifier = Modifier.weight(1f)) { scope.launch { checking = "확인하는 중…"; checking = Updater.check(ctx, manual = true) } }
                         Btn("말 사전 새로 받기", modifier = Modifier.weight(1f)) { scope.launch { checking = "받는 중…"; checking = Updater.refreshDict(ctx) } }
                     }
-                    Text("문의: 관리자 전서준", style = T.Tiny)
                 }
             }
         }
@@ -175,17 +174,11 @@ private fun AccountCard(st: AppState, vm: AppVm) {
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Bird(44.dp); Spacer(Modifier.width(10.dp))
-                Column { Text("로그인", style = T.Title); Text("PC 오목이와 같은 아이디(AD 아이디)로 로그인해요", style = T.Small) }
-            }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(C.Paper).border(1.dp, C.Line, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 14.dp)) {
-                if (id.isEmpty()) Text("아이디", style = T.Body.copy(color = C.Faint))
-                BasicTextField(id, { id = it.trim().lowercase() }, singleLine = true, textStyle = T.Body, cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false))
+                Column { Text("로그인", style = T.Title); Text("오목이 서버를 만든 내 구글 계정으로 로그인해요", style = T.Small) }
             }
             if (msg.isNotEmpty()) Text(msg, style = T.Small.copy(color = C.Warn))
-            Btn("회사 구글 계정으로 로그인", primary = true, modifier = Modifier.fillMaxWidth()) {
-                if (!Regex("^[a-z0-9][a-z0-9_.-]{1,31}$").matches(id)) { msg = "아이디를 확인해 주세요. (영문·숫자)"; return@Btn }
-                msg = ""; Store.setPref("lastId", id); login = Api.loginUrl(id, Api.newToken())
+            Btn("내 구글 계정으로 로그인", primary = true, modifier = Modifier.fillMaxWidth()) {
+                msg = ""; id = "me"; login = Api.loginUrl("me", Api.newToken())
             }
         }
     }

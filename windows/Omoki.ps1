@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.17.0'
+$AppVersion = '3.18.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1860,9 +1860,9 @@ function Close-LoginWindow {
     if ($fx) { try { $fx.Close(); $fx.Dispose() } catch { } }
 }
 function Open-LoginWindow([string]$id, [bool]$browser = $false) {
-    $id = $id.Trim().ToLower()
+    $id = $id.Trim().ToLower(); if (-not $id) { $id = 'me' }
     if ($id -notmatch '^[a-z0-9][a-z0-9_.-]{1,31}$') { return @{ ok = $false; message = '아이디를 확인해 주세요. (영문·숫자)' } }
-    if (-not ([string]$Cfg.gasUrl).Trim()) { return @{ ok = $false; message = '연결 주소가 없어요. 관리자에게 문의해 주세요.' } }
+    if (-not ([string]$Cfg.gasUrl).Trim()) { return @{ ok = $false; message = '연결 주소가 없어요. 오목이를 업데이트해 주세요.' } }
     Close-LoginWindow
     $token = New-GasToken
     $url = Get-LoginUrl $id $token

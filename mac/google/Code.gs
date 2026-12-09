@@ -93,9 +93,18 @@ function handle_(p) {
 // ---------------- 로그인 (오목이 로그인 창에서 열림) ----------------
 function loginPage_(p) {
   let ok = false, msg = '', u = null;
-  const id = normId_(p.id), token = String(p.token || ''), os = String(p.os || '').slice(0, 10);
+  let id = normId_(p.id);
+  const token = String(p.token || ''), os = String(p.os || '').slice(0, 10);
   try {
-    if (!validId_(id)) msg = '아이디 형식이 맞지 않아요.';
+    // 혼자 쓰기: 아이디 없이 로그인하면 서버 주인 계정일 때만 연결 (주인 계정에 묶인 아이디를 쓰거나 새로 만들어요)
+    if (!id || id === 'me') {
+      const adm = String(SP_().getProperty('ADMIN') || '').toLowerCase();
+      if (!adm) { SP_().setProperty('ADMIN', me_()); id = soloId_(); }
+      else if (adm !== me_()) { id = ''; msg = '이 오목이는 주인 구글 계정(' + maskMail_(adm) + ')으로만 연결할 수 있어요. 로그인 창에서 그 계정을 골라 주세요.'; }
+      else id = soloId_();
+    }
+    if (msg) { }
+    else if (!validId_(id)) msg = '아이디 형식이 맞지 않아요.';
     else if (token.length < 32) msg = '오목이를 최신 버전으로 업데이트해 주세요.';
     else {
       const r = withLock_(function () {
@@ -125,6 +134,15 @@ function loginPage_(p) {
       + '.ico{width:64px;height:64px;border-radius:50%;background:#1C3530;color:#3FD1AE;font-size:34px;line-height:64px;margin:0 auto 14px}.ico.err{background:#3A2224;color:#FF6B6E}'
       + 'h1{font-size:20px;margin:0 0 8px}p{color:#A3A9B6;margin:4px 0;font-size:14px}.s{font-size:12px;color:#7A808C;margin-top:14px}</style><div>' + body + '</div>')
     .setTitle(title);
+}
+
+/** 주인 계정에 묶인 아이디 (없으면 'me' 를 만들어요) */
+function soloId_() {
+  const mine = me_();
+  const keys = SP_().getKeys().filter(function (k) { return k.indexOf('U_') === 0; });
+  for (let i = 0; i < keys.length; i++) { try { const x = JSON.parse(SP_().getProperty(keys[i])); if (x && x.email === mine && x.status === 'active') return x.id; } catch (e) { } }
+  if (!getUser_('me')) putUser_({ id: 'me', name: '나', status: 'active', email: '', devices: [], created: new Date().toISOString() });
+  return 'me';
 }
 
 // ---------------- 관리자 페이지 ----------------
