@@ -178,7 +178,10 @@ private fun AccountCard(st: AppState, vm: AppVm) {
             }
             if (msg.isNotEmpty()) Text(msg, style = T.Small.copy(color = C.Warn))
             Btn("내 구글 계정으로 로그인", primary = true, modifier = Modifier.fillMaxWidth()) {
-                msg = ""; id = "me"; login = Api.loginUrl("me", Api.newToken())
+                msg = ""; id = "me"
+                // 로그인 창의 구글 계정을 모두 로그아웃한 뒤 로그인 → 주인 계정으로 열리게
+                val enc = { x: String -> java.net.URLEncoder.encode(x, "UTF-8") }
+                login = "https://accounts.google.com/Logout?continue=" + enc("https://accounts.google.com/ServiceLogin?continue=" + enc(Api.loginUrl("me", Api.newToken())))
             }
         }
     }

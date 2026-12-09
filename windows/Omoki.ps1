@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.18.0'
+$AppVersion = '3.18.1'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1875,13 +1875,13 @@ function Open-LoginWindow([string]$id, [bool]$browser = $false) {
         $edge = Find-Edge
         try { if ($edge) { Start-Process -FilePath $edge -ArgumentList @($url) } else { Start-Process $url } } catch { }
         $S.syncing = $false; $S.syncError = $null; $S.nextSync = (Get-Date).AddSeconds(20)
-        return @{ ok = $true; message = '브라우저에서 회사 구글 계정으로 로그인해 주세요' }
+        return @{ ok = $true; message = '브라우저에서 내 구글 계정으로 로그인해 주세요' }
     }
     $Cfg.linkMode = ''
     $old = [OmokiWin]::EnterPerMonitor()   # 수첩과 같은 DPI 문맥에서 만들어야 화면이 그려져요
     try {
         $fx = New-Object System.Windows.Forms.Form
-        $fx.Text = '오목이 로그인 · 회사 구글 계정'
+        $fx.Text = '오목이 로그인 · 내 구글 계정'
         $fx.StartPosition = 'CenterScreen'; $fx.TopMost = $true; $fx.ShowInTaskbar = $true
         $fx.Size = New-Object System.Drawing.Size(500, 680); $fx.MinimumSize = New-Object System.Drawing.Size(420, 520)
         try { $fx.Icon = $TrayIcon } catch { }
@@ -1903,11 +1903,13 @@ function Open-LoginWindow([string]$id, [bool]$browser = $false) {
         $Login.form = $fx; $Login.wv = $wv
         [void]$fx.Handle
         $wv.CreateControl()
-        $wv.Source = New-Object System.Uri($url)
+        # 이 창의 구글 계정을 모두 로그아웃한 뒤 로그인 → 주인 계정(개인 Gmail)으로 열리게
+        $wrap = 'https://accounts.google.com/Logout?continue=' + [Uri]::EscapeDataString('https://accounts.google.com/ServiceLogin?continue=' + [Uri]::EscapeDataString($url))
+        $wv.Source = New-Object System.Uri($wrap)
         $fx.Show(); $fx.Activate()
     } catch { Write-Log "로그인 창 실패: $_"; return @{ ok = $false; message = '로그인 창을 열지 못했어요' } }
     finally { [OmokiWin]::LeaveDpi($old) }
-    return @{ ok = $true; message = '열린 창에서 회사 구글 계정으로 로그인해 주세요' }
+    return @{ ok = $true; message = '열린 창에서 내 구글 계정(오목이 서버 주인)으로 로그인해 주세요' }
 }
 function Check-Login {
     if (-not $Login.form) { return }
@@ -2055,7 +2057,7 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
     if (-not $r.ok) {
         $err = [string]$r.error
         if ($r.code -in @('login', 'relogin', 'stopped')) {
-            if ($Login.chrome -and $r.code -eq 'login' -and -not $Bridge.wv) { $err = '브라우저에서 회사 구글 계정 로그인을 마쳐 주세요.' }
+            if ($Login.chrome -and $r.code -eq 'login' -and -not $Bridge.wv) { $err = '브라우저에서 내 구글 계정 로그인을 마쳐 주세요.' }
             if (-not $Bridge.loginWarned) {
                 $Bridge.loginWarned = $true
                 Show-Bubble ("구글 연결이 끊겼어요.`n" + $err + "`n(눌러서 설정 열기)") 0 'omoki:tab:set'

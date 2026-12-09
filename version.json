@@ -1,11 +1,11 @@
 {
- "version": "3.18.0",
- "notes": "혼자 쓰기: 아이디 없이 내 구글 계정으로 로그인",
+ "version": "3.18.1",
+ "notes": "로그인 창이 회사 계정으로 열려 '파일을 열 수 없습니다'가 뜨던 문제 고침",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "0eff11d65ea5b1178ef259e885412647145c8da45c74a1b2fd9a5c9931bf795d"
+    "sha256": "96fdfa7c57b05a2b4276474dba6660e80357f63673383b38979ecb9ced7eba02"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "c03e0225fc84319ec12dd022dd4c1bd9ca6a0754392d527aff00012d204703ea"
+    "sha256": "5fd426a005e731af161c74f919af43b05d269cb774d321f0bd7e735f5f275308"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.18.0",
+  "version": "3.18.1",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "16f9921768206ce7a5b5dfff0e133c4ff8d19146be39fc6f48f1bd39c60ef720"
+    "sha256": "7f153dc1e2d40af38afe009eb0a0ada0ed5896edd6df1868cb2d120f857b7268"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "c03e0225fc84319ec12dd022dd4c1bd9ca6a0754392d527aff00012d204703ea"
+    "sha256": "5fd426a005e731af161c74f919af43b05d269cb774d321f0bd7e735f5f275308"
    },
    {
     "path": "install.command",
