@@ -84,8 +84,9 @@ object Reminders {
     fun canNotify(ctx: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun notify(ctx: Context, ch: String, id: Int, title: String, body: String, todoId: String? = null, url: String? = null) {
-        if (!canNotify(ctx)) return
         val quiet = Store.s.quietUntil > System.currentTimeMillis()
+        if (!quiet) com.adeccokorea.omoki.pet.PetService.say(title.trim() + if (body.isNotBlank()) "\n" + body.trim() else "", 8)
+        if (!canNotify(ctx)) return
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (url != null) open.putExtra("openUrl", url)
         val b = NotificationCompat.Builder(ctx, ch).setSmallIcon(R.drawable.ic_stat_bird).setContentTitle(title).setContentText(body)
@@ -204,6 +205,7 @@ class BootReceiver : BroadcastReceiver() {
         Store.init(ctx)
         Reminders.schedule(ctx)
         Reminders.startPeriodic(ctx)
+        com.adeccokorea.omoki.pet.PetService.syncWithPref(ctx)
     }
 }
 

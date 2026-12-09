@@ -98,6 +98,7 @@ fun SettingsScreen(st: AppState, vm: AppVm) {
                 }
             }
         }
+        item { PetCard() }
         item { AiCard(st) }
         item {
             CardBox {
@@ -277,6 +278,43 @@ private fun <V> ChoiceRow(title: String, opts: List<Pair<String, V>>, cur: V, on
                 val on = v == sel
                 Pill(lab, color = if (on) C.Accent else C.Card, textColor = if (on) Color.White else C.Ink, border = if (on) C.Accent else C.Line) { sel = v; onPick(v) }
             }
+        }
+    }
+}
+
+/** 화면 위를 돌아다니는 오목이 */
+@Composable
+private fun PetCard() {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var ver by remember { mutableIntStateOf(0) }
+    val on = ver.let { Store.prefBool("petOn", false) }
+    val can = ver.let { com.adeccokorea.omoki.pet.PetService.canShow(ctx) }
+    // 권한 화면에서 돌아오면 다시 확인
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val ob = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ver++ }
+        owner.lifecycle.addObserver(ob); onDispose { owner.lifecycle.removeObserver(ob) }
+    }
+    CardBox {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionHead("화면 위 오목이", if (on && can) "나와 있어요" else "")
+            Text("오목이가 다른 앱 위에서 돌아다녀요. 톡: 빠른 입력 · 두 번 톡: 쓰다듬기 · 길게: 메뉴 · 끌어서 옮기기 · 가장자리에 두면 반쯤 숨어요. 화면이 꺼지거나 동영상·게임처럼 전체 화면일 땐 쉬어요.", style = T.Small)
+            if (on && !can) Text("⚠️ '다른 앱 위에 표시' 권한이 꺼져 있어요. 아래 버튼으로 허용해 주세요.", style = T.Small.copy(color = C.Warn))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn(if (on) "화면에서 내리기" else "화면에 띄우기", primary = !on, modifier = Modifier.weight(1f)) {
+                    if (on) { Store.setPref("petOn", false); com.adeccokorea.omoki.pet.PetService.stop(ctx) }
+                    else {
+                        Store.setPref("petOn", true)
+                        if (com.adeccokorea.omoki.pet.PetService.canShow(ctx)) com.adeccokorea.omoki.pet.PetService.start(ctx)
+                        else try { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                    }
+                    ver++
+                }
+                if (on) Btn("배터리 예외", modifier = Modifier.weight(1f)) {
+                    try { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+                }
+            }
+            if (on) Text("삼성폰은 '배터리 예외'에서 오목이를 '제한 없음'으로 두면 중간에 사라지지 않아요.", style = T.Tiny.copy(color = C.Faint))
         }
     }
 }

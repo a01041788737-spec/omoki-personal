@@ -123,6 +123,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         vm.refresh()
         Widgets.updateAllAsync(this)
+        com.adeccokorea.omoki.pet.PetService.syncWithPref(this)
     }
 
     private fun handle(i: Intent?) {

@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <queries>
         <intent>
@@ -57,6 +60,13 @@
             android:taskAffinity=".quick"
             android:theme="@style/Theme.Omoki.Transparent"
             android:windowSoftInputMode="adjustResize|stateVisible" />
+
+        <service
+            android:name=".pet.PetService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="desktop pet overlay: the assistant character walks on screen" />
+        </service>
 
         <receiver android:name=".work.AlarmReceiver" android:exported="false" />
         <receiver android:name=".work.BootReceiver" android:exported="false">
