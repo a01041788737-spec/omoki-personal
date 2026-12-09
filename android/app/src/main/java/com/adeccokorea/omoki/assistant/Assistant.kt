@@ -39,6 +39,7 @@ sealed class Effect {
     data class Volume(val dir: Int) : Effect()
     data object ClipMemo : Effect()
     data class SendDev(val text: String, val fromClip: Boolean) : Effect()
+    data class OpenMail(val id: String) : Effect()
 }
 
 data class Reply(val text: String, val card: JSONObject? = null, val effect: Effect? = null, val mood: String = "")
@@ -318,7 +319,10 @@ class Assistant(private val ctx: Context) {
             msgs.put(JSONObject().put("role", "user").put("content", follow.first)).put(JSONObject().put("role", "assistant").put("content", follow.second)).put(JSONObject().put("role", "user").put("content", prompt))
             ctxS = follow.third
         } else { msgs.put(JSONObject().put("role", "user").put("content", prompt)); ctxS = aiContext(t, f) }
-        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctxS, msgs, if (big || follow != null) 1500 else 900)
+        var r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctxS, msgs, if (big || follow != null) 1500 else 900)
+        // 키가 틀렸다고 나오면 PC 에서 바꾼 새 키가 있는지 바로 받아 와서 한 번 더
+        if (!r.ok && r.code == 401 && Store.s.account.signedIn && com.adeccokorea.omoki.data.Sync.refreshAi())
+            r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctxS, msgs, if (big || follow != null) 1500 else 900)
         if (!r.ok) return Reply("✨ ${r.error}", mood = "oops")
         // 메일 본문이 필요하면 가져와서 한 번 더
         if (follow == null && r.need.startsWith("mail:")) {

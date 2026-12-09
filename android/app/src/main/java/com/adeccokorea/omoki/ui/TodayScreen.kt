@@ -67,6 +67,25 @@ fun TodayScreen(st: AppState, vm: AppVm) {
     val left = todos.count { !it.done }
     val next = evs.firstOrNull { !it.allDay && it.start > now }
     val name = st.account.name.ifBlank { "" }
+    var showMails by remember { mutableStateOf(false) }
+    if (showMails) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showMails = false }, containerColor = C.Paper) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+                Text("안 읽은 메일 ${st.unread}", style = T.Title)
+                Spacer(Modifier.height(10.dp))
+                st.mails.take(10).forEach { m ->
+                    CardBox(Modifier.fillMaxWidth().padding(vertical = 4.dp), onClick = { showMails = false; vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenMail(m.id), act) }) {
+                        Column {
+                            Text(m.subject, style = T.Body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(m.sender + " · " + Kt.formatWhen(m.date, true) + (if (m.snippet.isNotBlank()) "\n" + m.snippet else ""), style = T.Small, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Btn("지메일 열기", modifier = Modifier.fillMaxWidth()) { showMails = false; vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenUrl("https://mail.google.com/"), act) }
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         PullToRefreshBox(isRefreshing = st.syncing, onRefresh = { vm.refresh(full = false) }, modifier = Modifier.weight(1f)) {
@@ -133,7 +152,7 @@ fun TodayScreen(st: AppState, vm: AppVm) {
                                 Text(pad?.let { if (it.body.isNotBlank()) it.body else it.text }?.ifBlank { "비어 있어요" } ?: "아직 없어요", style = T.Small.copy(color = Color(0xFF3B3A36)), maxLines = 4, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        CardBox(Modifier.weight(1f).height(118.dp), onClick = { vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenUrl("https://mail.google.com/"), act) }) {
+                        CardBox(Modifier.weight(1f).height(118.dp), onClick = { if (st.mails.isEmpty()) vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenUrl("https://mail.google.com/"), act) else showMails = true }) {
                             Column {
                                 Text(if (st.account.signedIn) "안 읽은 메일 ${st.unread}" else "메일", style = T.Title)
                                 Spacer(Modifier.height(4.dp))

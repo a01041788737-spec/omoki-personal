@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("note")?.let { vm.openNote = it }
         i.getStringExtra("ask")?.let { if (it.isNotBlank()) { vm.send(it, this); vm.tab = "chat" } }
         if (i.getBooleanExtra("mic", false)) { vm.tab = "chat"; window.decorView.post { MicBus.request?.invoke() } }
-        i.getStringExtra("openUrl")?.let { vm.runEffect(com.adeccokorea.omoki.assistant.Effect.OpenUrl(it), this) }
+        i.getStringExtra("openUrl")?.let { vm.runEffect(if (it.startsWith("mail:")) com.adeccokorea.omoki.assistant.Effect.OpenMail(it.removePrefix("mail:")) else com.adeccokorea.omoki.assistant.Effect.OpenUrl(it), this) }
         if (i.action == Intent.ACTION_SEND) i.getStringExtra(Intent.EXTRA_TEXT)?.let { t ->
             vm.tab = "chat"
             Store.addChat(com.adeccokorea.omoki.data.ChatMsg(me = true, text = t))

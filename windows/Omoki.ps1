@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.19.0'
+$AppVersion = '3.20.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -84,7 +84,7 @@ $Cfg = @{
     city = '서울'; geoCity = ''; lat = $null; lon = $null; weatherOn = $true
     pcAlert = $true; diskWarnDate = ''; clipHistory = $true; snipPaste = $true; backupAt = ''
     autoUpdate = $true; lastVersion = ''; updateNotes = ''; updateFrom = ''; onboarded = $false
-    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0; aiShared = ''; brain = @()
+    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0; aiShared = ''; brain = @(); aiKeyAt = 0; aiOff = $false
 }
 if (Test-Path $SettingsFile) {
     try {
@@ -1206,7 +1206,7 @@ function Run-Intent($ac, [bool]$fromNotebook = $false, [bool]$inner = $false) {
             $UI.prefill = $fx; Open-Notebook 'event'
             return @{ message = '시작 시각을 골라 주세요'; hide = $true }
         }
-        'compose' { Start-Process 'https://mail.google.com/mail/?view=cm&fs=1'; return @{ message = '새 메일 창을 열어요'; hide = $true } }
+        'compose' { Start-Process ('https://mail.google.com/mail/u/?authuser=' + (Get-GUser) + '&view=cm&fs=1'); return @{ message = '새 메일 창을 열어요'; hide = $true } }
         'translate' {
             $tk = switch ($ac.x) { '영어' { 'en' } '일본어' { 'ja' } '일어' { 'ja' } '중국어' { 'zh-CN' } '중국말' { 'zh-CN' } '한국어' { 'ko' } '한글' { 'ko' } default { $(if ($ac.a -match '[가-힣]') { 'en' } else { 'ko' }) } }
             Start-Process ('https://papago.naver.com/?sk=auto&tk=' + $tk + '&st=' + (& $enc $ac.a)); return @{ message = '파파고에서 번역해요'; hide = $true }
@@ -1970,10 +1970,14 @@ function Sign-Out {
     $DS.rev = 0; $DS.busy = $false; $DS.seen = $null; $DS.dirty = @{}; Save-DS
 }
 
+# 지메일·캘린더는 오목이에 연결한 내 구글 계정으로 열어요 (브라우저에 회사 계정이 같이 있어도)
+function Get-GUser { $e = ([string]$Cfg.accountEmail).Trim(); if ($e) { return [Uri]::EscapeDataString($e) }; return '0' }
+function Get-MailUrl([string]$hash = 'inbox') { return ('https://mail.google.com/mail/u/?authuser=' + (Get-GUser) + '#' + $hash) }
+function Get-CalUrl { return ('https://calendar.google.com/calendar/r?authuser=' + (Get-GUser)) }
 function Send-Gas([string]$kind, [hashtable]$params, $ctx, [string]$action = '') {
     $base = ([string]$Cfg.gasUrl).Trim()
     if (-not $base) { return $false }
-    if (-not $action) { $action = $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget', 'evedit', 'draft', 'mailget', 'brain', 'push')) { $kind } else { 'sync' }) }
+    if (-not $action) { $action = $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget', 'evedit', 'draft', 'mailget', 'brain', 'push', 'rename')) { $kind } else { 'sync' }) }
     $qx = 'action=' + $action + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
     if ($action -eq 'sync') { $qx += '&box=pc' }
     if ($params) { foreach ($k in $params.Keys) { $qx += '&' + $k + '=' + [Uri]::EscapeDataString([string]$params[$k]) } }
@@ -2072,7 +2076,8 @@ function Check-Bridge {
 }
 
 function Handle-GasResult([string]$kind, $ctx, $r) {
-    if ($kind -eq 'aiset') { if ($r.ok -and $ctx) { $Cfg.aiShared = [string]$ctx.h; Save-Settings }; return }
+    if ($kind -eq 'aiset') { if ($r.ok -and $r.data.stale) { Apply-AiShared $r.data } elseif ($r.ok -and $ctx) { $Cfg.aiShared = [string]$ctx.h; Save-Settings }; return }
+    if ($kind -eq 'rename') { if ($r.ok -and $r.data.name) { $Cfg.accountName = [string]$r.data.name; Save-Settings } elseif (-not $r.ok) { Show-Bubble ("이름을 서버에 저장하지 못했어요.`n" + [string]$r.error) 6 }; return }
     if ($kind -eq 'xup') { Body-Next $ctx $r; return }
     if ($kind -in @('evedit', 'draft', 'mailget', 'brain', 'push')) { Ai-ActResult $kind $ctx $r; return }
     $err = $null
@@ -2099,7 +2104,9 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
             if (-not $err) {
                 if ($S.syncError -and $Bridge.loginWarned) { Notify '구글 캘린더랑 지메일에 다시 연결됐어요!' 5 }
                 $Bridge.loginWarned = $false
-                if ($r.data.user -and -not $Cfg.accountEmail) { $Cfg.accountEmail = [string]$r.data.user; $Cfg.accountName = [string]$r.data.name; Save-Settings }
+                if ($r.data.user -and -not $Cfg.accountEmail) { $Cfg.accountEmail = [string]$r.data.user; Save-Settings }
+                if ([string]$r.data.name -and [string]$r.data.name -ne [string]$Cfg.accountName) { $Cfg.accountName = [string]$r.data.name; Save-Settings }
+                if ($r.data.ai) { Apply-AiShared $r.data.ai }
                 Apply-Sync $r.data
                 if (-not $script:SyncLogged) { $script:SyncLogged = $true; Write-Log ("구글 연결 성공: 일정 {0}개, 안 읽은 메일 {1}통" -f @($S.events).Count, $S.unread) }
             } else {
@@ -2170,7 +2177,7 @@ function Apply-Sync($d) {
     if ($S.mailPrimed -and $new.Count -gt 0 -and $Cfg.mailAlert -and -not (Test-Quiet)) {
         $lines = @($new | Select-Object -First 3 | ForEach-Object { '· ' + $_.subject + ' (' + $_.from + ')' })
         $more = if ($new.Count -gt 3) { "`n외 $($new.Count - 3)통" } else { '' }
-        $url = if ($new.Count -eq 1) { 'https://mail.google.com/mail/#inbox/' + $new[0].id } else { 'https://mail.google.com/mail/#inbox' }
+        $url = if ($new.Count -eq 1) { Get-MailUrl ('inbox/' + $new[0].id) } else { Get-MailUrl }
         Wake-Up
         Show-Bubble ("새 메일 {0}통이 왔어요!`n{1}{2}`n(눌러서 지메일 열기)" -f $new.Count, ($lines -join "`n"), $more) 15 $url
         Start-Alert 50
@@ -2664,8 +2671,14 @@ function Invoke-Api([string]$path, $j) {
         }
         '/api/settings' {
             $msg = $null
-            if ($null -ne $j.aiKey) { try { Set-AiKey ([string]$j.aiKey); Share-AiKey $true; $msg = $(if (([string]$j.aiKey).Trim()) { 'Claude API 키를 저장했어요' } else { 'Claude API 키를 지웠어요' }) } catch { Write-Log "AI 키 저장 실패: $_"; return @{ ok = $false; error = '키를 저장하지 못했어요' } } }
-            if ($null -ne $j.aiOn) { $Cfg.aiOn = [bool]$j.aiOn; $msg = $(if ($Cfg.aiOn) { 'Claude 연결을 켰어요' } else { 'Claude 연결을 껐어요' }) }
+            if ($null -ne $j.accountName) {
+                $nm = ([string]$j.accountName).Trim(); if (-not $nm -or $nm.Length -gt 30) { return @{ ok = $false; error = '이름은 1~30자로 적어 주세요' } }
+                $Cfg.accountName = $nm; Save-Settings
+                if (Test-GasReady) { [void](Send-GasBody 'rename' @{ name = $nm } @{}) }
+                return @{ ok = $true; message = "이름을 '$nm'(으)로 바꿨어요" }
+            }
+            if ($null -ne $j.aiKey) { try { Set-AiKey ([string]$j.aiKey); $Cfg.aiKeyAt = [long][DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds(); $Cfg.aiShared = ''; Save-Settings; Share-AiKey $true; $msg = $(if (([string]$j.aiKey).Trim()) { 'Claude API 키를 저장했어요' } else { 'Claude API 키를 지웠어요' }) } catch { Write-Log "AI 키 저장 실패: $_"; return @{ ok = $false; error = '키를 저장하지 못했어요' } } }
+            if ($null -ne $j.aiOn) { $Cfg.aiOn = [bool]$j.aiOn; $Cfg.aiOff = -not $Cfg.aiOn; $msg = $(if ($Cfg.aiOn) { 'Claude 연결을 켰어요' } else { 'Claude 연결을 껐어요' }) }
             if ($null -ne $j.aiLimit) { $Cfg.aiLimit = [Math]::Max(10, [Math]::Min(5000, [int]$j.aiLimit)); $msg = '저장했어요' }
             foreach ($k in @('leadMin','syncMin')) {
                 if ($null -ne $j.$k) { $v = [int]$j.$k; if ($k -eq 'leadMin') { $v = [Math]::Max(1, [Math]::Min(120, $v)) } else { $v = [Math]::Max(1, [Math]::Min(60, $v)) }; $Cfg[$k] = $v; $msg = '저장했어요' }
@@ -2821,9 +2834,9 @@ function Invoke-Api([string]$path, $j) {
         }
         '/api/open' {
             switch ([string]$j.what) {
-                'gmail' { Start-Process 'https://mail.google.com/mail/#inbox' }
-                'mail' { $id = [string]$j.id; if ($id -match '^[0-9a-zA-Z]+$') { Start-Process ('https://mail.google.com/mail/#inbox/' + $id) } }
-                'calendar' { Start-Process 'https://calendar.google.com/' }
+                'gmail' { Start-Process (Get-MailUrl) }
+                'mail' { $id = [string]$j.id; if ($id -match '^[0-9a-zA-Z]+$') { Start-Process (Get-MailUrl ('inbox/' + $id)) } }
+                'calendar' { Start-Process (Get-CalUrl) }
                 'gasauth' { Open-GasAuth; return @{ ok = $true; message = '열린 창에서 회사 계정으로 로그인하고 [허용]을 눌러 주세요' } }
                 'notebook-event' {
                     $fx = @{ title = [string]$j.form.title }
@@ -3477,12 +3490,12 @@ function Check-Alerts {
         if ($mins -le $lead -and $mins -gt 1 -and -not $S.alerted.Contains($base + '|lead')) {
             [void]$S.alerted.Add($base + '|lead')
             Wake-Up
-            Show-Bubble ("{0}분 뒤 일정이에요!`n· {1} ({2}{3})" -f [int][Math]::Ceiling($mins), $e.title, $e.start.ToString('HH:mm'), $where) 0 'https://calendar.google.com/'
+            Show-Bubble ("{0}분 뒤 일정이에요!`n· {1} ({2}{3})" -f [int][Math]::Ceiling($mins), $e.title, $e.start.ToString('HH:mm'), $where) 0 (Get-CalUrl)
             Start-Alert 75; Play-Chirp 'alert'
         } elseif ($mins -le 1 -and $mins -gt -3 -and -not $S.alerted.Contains($base + '|start')) {
             [void]$S.alerted.Add($base + '|start'); [void]$S.alerted.Add($base + '|lead')
             Wake-Up
-            Show-Bubble ("지금 시작이에요!`n· {0}{1}" -f $e.title, $where) 0 'https://calendar.google.com/'
+            Show-Bubble ("지금 시작이에요!`n· {0}{1}" -f $e.title, $where) 0 (Get-CalUrl)
             Start-Alert 75; Play-Chirp 'alert'
         }
     }
@@ -4149,6 +4162,16 @@ function Ai-Context([hashtable]$fl) {
     return ($ls -join "`n")
 }
 # PC 에 넣은 Claude 키를 내 구글 계정(오목이 서버)에 올려 두면 휴대폰이 받아 써요
+# 서버(내 계정)에 있는 키가 더 최근이면 받아 쓰고, 내 키가 더 최근이면 올려요
+function Apply-AiShared($ai) {
+    $at = [long]$ai.at; $k = ([string]$ai.k).Trim(); $mine = [long]$Cfg.aiKeyAt
+    if ($at -gt $mine) {
+        if ($k -ne (Get-AiKey)) { Set-AiKey $k; Write-Log 'Claude 키: 다른 기기에서 바꾼 키를 받았어요'; if ($k -and -not $Cfg.aiOff) { $Cfg.aiOn = $true } }
+        $Cfg.aiKeyAt = $at
+        $Cfg.aiShared = $(if ($k) { [BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($k))).Replace('-', '') } else { 'none' })
+        Save-Settings
+    } elseif ($at -lt $mine) { Share-AiKey $true }
+}
 function Share-AiKey([bool]$force = $false) {
     if (-not (Test-GasReady)) { return }
     $k = Get-AiKey
@@ -4156,7 +4179,7 @@ function Share-AiKey([bool]$force = $false) {
     if (-not $force -and $Cfg.aiShared -eq $h) { return }
     if (((Get-Date) - $AI.shareAt).TotalMinutes -lt 5 -and -not $force) { return }
     $AI.shareAt = Get-Date
-    [void](Send-Gas 'aiset' @{ d = (To-B64Url (@{ k = $k } | ConvertTo-Json -Compress)) } @{ h = $h })
+    [void](Send-Gas 'aiset' @{ d = (To-B64Url (@{ k = $k; at = [long]$Cfg.aiKeyAt } | ConvertTo-Json -Compress)) } @{ h = $h })
 }
 function Start-AiAsk([string]$text, [hashtable]$opt) {
     if (-not $opt) { $opt = @{} }
@@ -4203,6 +4226,7 @@ function Tick-Ai {
     $code = 0; $raw = ''
     try { $resp = $tk.Result; $code = [int]$resp.StatusCode; $raw = $resp.Content.ReadAsStringAsync().Result } catch { Write-Log "Claude 응답 오류: $_"; Play-Chirp 'oops'; Show-Bubble '인터넷 연결을 확인해 주세요.' 5; return }
     if ($code -ne 200) {
+        if ($code -eq 401) { $S.nextSync = Get-Date }
         $msg = switch ($code) { 401 { 'Claude API 키가 맞지 않아요. 설정에서 다시 넣어 주세요.' } 429 { 'Claude 사용량이 많아 잠시 쉬어야 해요.' } 529 { 'Claude 가 지금 바빠요. 잠시 뒤 다시 해 주세요.' } default { "Claude 연결 오류 ($code)" } }
         if ($code -eq 400 -and $raw -match 'credit') { $msg = 'Claude API 크레딧이 부족해요. 콘솔에서 충전해 주세요.' }
         Write-Log "Claude HTTP $code $($raw.Substring(0, [Math]::Min(300, $raw.Length)))"; Play-Chirp 'oops'; Show-Bubble $msg 7; return
@@ -4397,8 +4421,8 @@ function Ai-ActResult([string]$kind, $ctx, $r) {
     }
     $d = $r.data
     switch ($kind) {
-        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 'https://calendar.google.com/'; $S.nextSync = Get-Date }
-        'draft' { Play-Chirp 'done'; Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 'https://mail.google.com/mail/#drafts' }
+        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 (Get-CalUrl); $S.nextSync = Get-Date }
+        'draft' { Play-Chirp 'done'; Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 (Get-MailUrl 'drafts') }
         'brain' { if ($null -ne $d.brain) { $Cfg.brain = @($d.brain | ForEach-Object { [string]$_ }); Save-Settings } }
         'push' { Play-Chirp 'done'; Show-Bubble '휴대폰으로 보냈어요 📱 (휴대폰 오목이가 동기화할 때 알려 줘요)' 5 }
         'mailget' {

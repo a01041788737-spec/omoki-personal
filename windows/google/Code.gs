@@ -80,16 +80,31 @@ function handle_(p) {
   }
   if (p.action === 'add') return addEvent_(p);
   if (p.action === 'ping') return { ok: true, user: me_(), id: id, name: u.name || '' };
-  if (p.action === 'data') return data_(typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d));
+  if (p.action === 'data') { const dr = data_(typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d)); if (dr && dr.ok) { dr.ai = aiInfo_(); dr.name = u.name || ''; } return dr; }
+  if (p.action === 'rename') {
+    const b = typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d);
+    const nm = clip_((b && b.name) || '', 30).trim();
+    if (!nm) return { ok: false, error: '이름을 적어 주세요.' };
+    withLock_(function () { const x = getUser_(id); if (x) { x.name = nm; putUser_(x); } });
+    return { ok: true, name: nm };
+  }
   if (p.action === 'up') return upload_(p);
   if (p.action === 'imgput') return imgPut_(p);
   if (p.action === 'imgget') return imgGet_(p);
   // Claude API 키를 내 기기끼리 나눠 쓰기 (내 구글 계정의 사용자 속성에만 저장)
-  if (p.action === 'aiset') { const b = typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d); const k = String((b && b.k) || '').trim().slice(0, 300); if (k) US_().setProperty('AIKEY', k); else US_().deleteProperty('AIKEY'); return { ok: true }; }
-  if (p.action === 'aiget') return { ok: true, k: String(US_().getProperty('AIKEY') || '') };
+  if (p.action === 'aiset') {
+    const b = typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d);
+    const k = String((b && b.k) || '').trim().slice(0, 300), at = Number(b && b.at) || Date.now();
+    const cur = aiInfo_();
+    if (cur.at && at < cur.at) return { ok: true, stale: true, k: cur.k, at: cur.at };   // 더 최근에 바뀐 키가 이미 있어요
+    if (k) US_().setProperty('AIKEY', k); else US_().deleteProperty('AIKEY');
+    US_().setProperty('AIKEY_AT', String(at));
+    return { ok: true, k: k, at: at };
+  }
+  if (p.action === 'aiget') { const ai = aiInfo_(); return { ok: true, k: ai.k, at: ai.at }; }
   if (BODY_ACTS.indexOf(String(p.action)) >= 0) return bodyAct_(String(p.action), typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d));
   const r = sync_(); r.user = me_(); r.id = id; r.name = u.name || '';
-  r.brain = brainList_();
+  r.brain = brainList_(); r.ai = aiInfo_();
   if (p.box) r.inbox = popBox_(String(p.box));
   return r;
 }
@@ -276,11 +291,19 @@ function sync_() {
       };
     });
   const threads = GmailApp.search('is:unread in:inbox', 0, MAIL_ITEMS);
-  const items = threads.map(function (t) {
-    const msgs = t.getMessages(); const last = msgs[msgs.length - 1];
-    let snip = ''; try { snip = String(last.getPlainBody() || '').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e) { }
-    return { id: t.getId(), subject: t.getFirstMessageSubject() || '(제목 없음)', from: last.getFrom(), date: t.getLastMessageDate().toISOString(), snippet: snip };
+  // 한 번에 불러오고(빠름), 미리보기는 메일마다 6시간 기억해 둬요
+  const all = threads.length ? GmailApp.getMessagesForThreads(threads) : [];
+  const cache = CacheService.getUserCache();
+  const lastIds = all.map(function (ms) { return 'sn:' + ms[ms.length - 1].getId(); });
+  const got = lastIds.length ? cache.getAll(lastIds) : {};
+  const put = {};
+  const items = threads.map(function (t, i) {
+    const msgs = all[i]; const last = msgs[msgs.length - 1];
+    let snip = got[lastIds[i]];
+    if (snip == null) { snip = ''; try { snip = String(last.getPlainBody() || '').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e) { } put[lastIds[i]] = snip; }
+    return { id: t.getId(), subject: msgs[0].getSubject() || '(제목 없음)', from: last.getFrom(), date: last.getDate().toISOString(), snippet: snip };
   });
+  if (Object.keys(put).length) try { cache.putAll(put, 21600); } catch (e) { }
   return { ok: true, now: now.toISOString(), events: events, mail: { unread: GmailApp.getInboxUnreadCount(), items: items } };
 }
 
@@ -496,6 +519,8 @@ function mailGet_(b) {
   return { ok: true, id: t.getId(), subject: t.getFirstMessageSubject() || '', msgs: out };
 }
 // 오목이가 기억해 둘 것 (내 계정 사용자 속성, 최대 60개)
+// Claude 키 (내 기기끼리, 마지막으로 바꾼 쪽이 이겨요)
+function aiInfo_() { return { k: String(US_().getProperty('AIKEY') || ''), at: Number(US_().getProperty('AIKEY_AT') || 0) }; }
 function brainList_() { try { return JSON.parse(US_().getProperty('BRAIN') || '[]'); } catch (e) { return []; } }
 function brain_(b) {
   let l = brainList_();

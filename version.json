@@ -1,11 +1,11 @@
 {
- "version": "3.19.0",
- "notes": "Claude 비서 기능 확장: 일정 바꾸기·지우기(확인 후), 메일 요약·답장 초안, 복사한 글 → 할 일·일정, 글 다듬기·존댓말·영어, AI 브리핑·업무일지·주간 회고, 기억하기, 파일 찾기·열기, 다운로드 정리, 휴대폰↔PC 보내기",
+ "version": "3.20.0",
+ "notes": "안 읽은 메일을 누르면 그 메일로 바로 열기 (내 구글 계정으로) · 내 이름 바꾸기 (PC·휴대폰 같이) · Claude 키 PC·휴대폰 바로 맞추기 · 휴대폰 새로고침 빠르게",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "2be44b6c2d92d17c8fff94670d01aba4a38752a0e350619fabb50cb242decbf9"
+    "sha256": "22d041335798ed0a20d00afa870343f256eebe82d1ed501d6f002382bdc827e9"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "62fa2dc593ea58d80adac466804c44278ee069409a01303a04c46bb7fc7bdb63"
+    "sha256": "d991102e18827b5ac2a57ca4860ec0aa424418fdb123992082040696e5e0b653"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -181,12 +181,12 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
+    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
    }
   ]
  },
  "mac": {
-  "version": "3.19.0",
+  "version": "3.20.0",
   "shell": 11,
   "res": [
    {
@@ -335,7 +335,7 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
+    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "3ce8f3a8611eb39f32d5cd41348b33031f40e1a80e481d38f251061a9ce9325a"
+    "sha256": "402b76f1cf3beb2ea2aa062ba54cd1fd4c6a9e514b9346df942bbb3a3ab04a0c"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "62fa2dc593ea58d80adac466804c44278ee069409a01303a04c46bb7fc7bdb63"
+    "sha256": "d991102e18827b5ac2a57ca4860ec0aa424418fdb123992082040696e5e0b653"
    },
    {
     "path": "install.command",
@@ -553,7 +553,7 @@
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "bbab82030e69809157c31f32e3feb7f193cea7f16f027b0a22a217ff9412993e"
+    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
    },
    {
     "path": "res/webapp_url.txt",

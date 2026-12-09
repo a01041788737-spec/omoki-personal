@@ -89,6 +89,13 @@ class AppVm(app: android.app.Application) : androidx.lifecycle.AndroidViewModel(
                 val gm = if (e.url.startsWith("https://mail.google.com")) ctx.packageManager.getLaunchIntentForPackage("com.google.android.gm") else null
                 if (gm != null) start(gm) else if (!start(Intent(Intent.ACTION_VIEW, Uri.parse(e.url)))) toast = "열 수 있는 앱이 없어요."
             }
+            is Effect.OpenMail -> {
+                // 그 메일로 바로: 지메일 앱이 열 수 있으면 앱으로, 아니면 브라우저(내 계정)로
+                val em = Store.s.account.email.ifBlank { "0" }
+                val url = "https://mail.google.com/mail/u/?authuser=" + Uri.encode(em) + "#inbox/" + e.id
+                val inApp = try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).setPackage("com.google.android.gm").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (x: Exception) { false }
+                if (!inApp && !start(Intent(Intent.ACTION_VIEW, Uri.parse(url)))) toast = "열 수 있는 앱이 없어요."
+            }
             is Effect.Launch -> ctx.packageManager.getLaunchIntentForPackage(e.pkg)?.let { start(it) } ?: run { toast = "${e.name}을(를) 열 수 없어요." }
             is Effect.Settings -> if (!start(Intent(e.action))) start(Intent(android.provider.Settings.ACTION_SETTINGS))
             is Effect.Focus -> { Store.edit { it.copy(focusUntil = System.currentTimeMillis() + e.min * 60_000L, focusMin = e.min) }; tab = "today" }

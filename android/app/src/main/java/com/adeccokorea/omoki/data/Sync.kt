@@ -1,5 +1,6 @@
 package com.adeccokorea.omoki.data
 
+import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -18,27 +19,42 @@ object Sync {
         Store.edit(persist = false) { it.copy(syncing = true) }
         var err: String? = null
         try {
-            err = pushPull(full)
-            if (err == null && withCal) err = calendar()
-            if (err == null) aiKey()
+            // 할 일·메모 맞추기와 캘린더·메일 가져오기를 동시에 (기다리는 시간 절반)
+            err = kotlinx.coroutines.coroutineScope {
+                val a = async { pushPull(full) }
+                val b = if (withCal) async { calendar() } else null
+                val e1 = a.await(); val e2 = b?.await()
+                e1 ?: e2
+            }
         } finally {
             Store.edit { it.copy(syncing = false, syncError = err ?: "", lastSync = if (err == null) System.currentTimeMillis() else it.lastSync) }
         }
         err
     }
 
-    /** PC 에 넣은 Claude 키를 받아 오기 (키가 없거나, 받은 지 6시간 넘었을 때) */
-    private suspend fun aiKey() {
-        val now = System.currentTimeMillis()
-        if (Ai.key().isNotBlank() && now - Store.prefLong("aiKeyAt", 0L) < 6 * 3600_000L) return
-        try {
-            val r = Api.call("aiget")
-            if (r.ok) {
-                Store.setPref("aiKeyAt", now)
-                val k = r.data.optString("k").trim()
-                if (k.isNotEmpty() && k != Ai.key()) { Store.setPref("aiKey", k); if (!Store.prefBool("aiOff", false)) Store.setPref("aiOn", true) }
-            }
-        } catch (_: Exception) { }
+    /** Claude 키: PC·휴대폰 중 마지막으로 바꾼 쪽 키를 같이 써요 (서버 응답마다 같이 와요) */
+    fun applyAi(ai: JSONObject?) {
+        if (ai == null) return
+        val at = ai.optLong("at", 0L); val mine = Store.prefLong("aiKeySetAt", 0L); val k = ai.optString("k").trim()
+        if (at > mine) {
+            if (k != Ai.key()) { Store.setPref("aiKey", k); if (k.isNotEmpty() && !Store.prefBool("aiOff", false)) Store.setPref("aiOn", true) }
+            Store.setPref("aiKeySetAt", at)
+        } else if (at < mine) shareSoon = true
+    }
+    @Volatile private var shareSoon = false
+    /** 휴대폰에서 키를 바꾸면 바로 서버(내 계정)에 올려요 → PC 가 다음 동기화 때 받아요 */
+    suspend fun shareAi(): Api.Res {
+        val r = Api.call("aiset", JSONObject().put("body", JSONObject().put("k", Ai.key()).put("at", Store.prefLong("aiKeySetAt", System.currentTimeMillis()))))
+        if (r.ok) { shareSoon = false; if (r.data.optBoolean("stale")) applyAi(r.data) }
+        return r
+    }
+    /** 키가 틀렸다고 나오면: 서버의 최신 키를 바로 받아 와요. 바뀌었으면 true */
+    suspend fun refreshAi(): Boolean {
+        val before = Ai.key()
+        val r = Api.call("aiget"); if (!r.ok) return false
+        val k = r.data.optString("k").trim()
+        if (k.isNotEmpty() && k != before) { Store.setPref("aiKey", k); Store.setPref("aiKeySetAt", maxOf(r.data.optLong("at", 0L), 1L)); return true }
+        return false
     }
 
     private fun itemFor(st: AppState, c: Char, id: String): Pair<Long, JSONObject>? = when (c) {
@@ -71,6 +87,9 @@ object Sync {
         val body = JSONObject().put("since", if (full) 0 else st.rev).put("ch", ch)
         val r = Api.call("data", JSONObject().put("body", body))
         if (!r.ok) return handleErr(r)
+        applyAi(r.data.optJSONObject("ai"))
+        if (shareSoon) try { shareAi() } catch (_: Exception) { }
+        r.data.optString("name").takeIf { it.isNotBlank() && it != Store.s.account.name }?.let { nm -> Store.edit { it.copy(account = it.account.copy(name = nm)) } }
         if (clips.isNotEmpty()) Store.clipSent(clips.map { it.optString("id") }.toSet())
         val items = r.data.optJSONArray("items") ?: JSONArray()
         // 다른 기기에서 보낸 글 (1시간 안의 새 것만)
@@ -145,6 +164,7 @@ object Sync {
         val mail = d.optJSONObject("mail")
         val mails = mail?.optJSONArray("items").mapObjects { Mail.fromServer(it) }
         d.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
+        applyAi(d.optJSONObject("ai"))
         Store.edit { st ->
             st.copy(events = evs, mails = mails, unread = mail?.optInt("unread") ?: 0, lastCal = System.currentTimeMillis(),
                 account = st.account.copy(name = d.optString("name", st.account.name).ifBlank { st.account.name }, email = d.optString("user", st.account.email).ifBlank { st.account.email }))
@@ -168,6 +188,13 @@ object Sync {
         val r = Api.call(action, JSONObject().put("body", body))
         if (r.ok && action == "brain") r.data.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
         if (r.ok && action == "evedit") run(withCal = true)
+        return r
+    }
+
+    /** 내 이름 바꾸기 (PC 에도 같이 바뀌어요) */
+    suspend fun rename(name: String): Api.Res {
+        val r = Api.call("rename", JSONObject().put("body", JSONObject().put("name", name)))
+        if (r.ok) Store.edit { it.copy(account = it.account.copy(name = r.data.optString("name", name))) }
         return r
     }
 

@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /** Claude 연결: 규칙으로 못 알아들은 말을 오목이 명령 문장으로 바꾸거나 직접 답해요. 키는 이 휴대폰 앱 안에만 저장해요 */
 object Ai {
-    class Res(val ok: Boolean, val commands: List<String> = emptyList(), val reply: String = "", val error: String = "", val raw: String = "", val acts: List<JSONObject> = emptyList(), val need: String = "")
+    class Res(val ok: Boolean, val commands: List<String> = emptyList(), val reply: String = "", val error: String = "", val raw: String = "", val acts: List<JSONObject> = emptyList(), val need: String = "", val code: Int = 0)
 
     private val http by lazy { OkHttpClient.Builder().callTimeout(50, TimeUnit.SECONDS).build() }
 
@@ -42,7 +42,7 @@ object Ai {
                         400 -> if (raw.contains("credit")) "Claude API 크레딧이 부족해요. 콘솔에서 충전해 주세요." else "Claude 요청 오류 (400)"
                         else -> "Claude 연결 오류 (${r.code})"
                     }
-                    return@withContext Res(false, error = msg)
+                    return@withContext Res(false, error = msg, code = r.code)
                 }
                 val arr = JSONObject(raw).optJSONArray("content") ?: JSONArray()
                 val txt = buildString { for (i in 0 until arr.length()) { val c = arr.optJSONObject(i) ?: continue; if (c.optString("type") == "text") append(c.optString("text")) } }

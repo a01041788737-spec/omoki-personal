@@ -162,6 +162,18 @@ private fun AccountCard(st: AppState, vm: AppVm) {
     var id by remember { mutableStateOf(Store.pref("lastId")) }
     var login by remember { mutableStateOf<String?>(null) }
     var msg by remember { mutableStateOf("") }
+    var rename by remember { mutableStateOf<String?>(null) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    rename?.let { cur ->
+        androidx.compose.material3.AlertDialog(onDismissRequest = { rename = null },
+            title = { Text("오목이가 부를 내 이름", style = T.Title) },
+            text = { androidx.compose.material3.OutlinedTextField(cur, { rename = it.take(30) }, singleLine = true, placeholder = { Text("예) 서준") }) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                val nm = cur.trim(); rename = null
+                if (nm.isNotEmpty()) scope.launch { val r = com.adeccokorea.omoki.data.Sync.rename(nm); vm.toast = if (r.ok) "이름을 '$nm'(으)로 바꿨어요 (PC에도 같이 바뀌어요)" else "이름을 바꾸지 못했어요. ${r.error}" }
+            }) { Text("저장") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { rename = null }) { Text("취소") } })
+    }
     CardBox {
         if (st.account.signedIn) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(C.AccentSoft), contentAlignment = Alignment.Center) { Bird(40.dp) }
@@ -170,6 +182,8 @@ private fun AccountCard(st: AppState, vm: AppVm) {
                 Text(st.account.name.ifBlank { st.account.id } + "님", style = T.Title)
                 Text(st.account.email.ifBlank { st.account.id }, style = T.Small)
             }
+            Btn("이름 바꾸기") { rename = st.account.name }
+            Spacer(Modifier.width(6.dp))
             Btn("로그아웃") { Store.signOut(); Store.setPref("token", ""); CookieManager.getInstance().removeAllCookies(null) }
         } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,13 +284,15 @@ private fun <V> ChoiceRow(title: String, opts: List<Pair<String, V>>, cur: V, on
 @Composable
 private fun AiCard() {
     var ver by remember { mutableIntStateOf(0) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val share = { Store.setPref("aiKeySetAt", System.currentTimeMillis()); if (Store.s.account.signedIn) scope.launch { try { com.adeccokorea.omoki.data.Sync.shareAi() } catch (_: Exception) { } } }
     var key by remember { mutableStateOf("") }
     val has = ver.let { Store.pref("aiKey").isNotBlank() }
     val on = Store.prefBool("aiOn", true)
     CardBox {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionHead("Claude 연결", if (has && on) "오늘 ${com.adeccokorea.omoki.data.Ai.usedToday()}/${com.adeccokorea.omoki.data.Ai.limit()}번" else if (has) "꺼짐" else "")
-            Text("오목이가 못 알아들은 말은 Claude 가 대화하듯 답해요. 앞 대화도 1시간 동안 기억해요. PC 오목이에 넣은 키를 자동으로 받아 와요. 할 일·일정 이름과 지금 시각을 같이 보내고, '메모'를 말할 때만 최근 메모를 보내요.", style = T.Small)
+            Text("오목이가 못 알아들은 말은 Claude 가 대화하듯 답해요. 앞 대화도 1시간 동안 기억해요. PC·휴대폰 어느 쪽에서 키를 넣거나 바꿔도 바로 서로 맞춰져요. 할 일·일정 이름과 지금 시각을 같이 보내고, '메모'를 말할 때만 최근 메모를 보내요.", style = T.Small)
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Paper).padding(horizontal = 12.dp, vertical = 12.dp)) {
                 Box(Modifier.weight(1f)) {
                     if (key.isEmpty()) Text(if (has) "저장됨 · 바꾸려면 새 키 입력" else "API 키 (sk-ant-...)", style = T.Body.copy(color = C.Faint))
@@ -285,9 +301,9 @@ private fun AiCard() {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("키 저장", primary = true, modifier = Modifier.weight(1f)) { if (key.isNotBlank()) { Store.setPref("aiKey", key); key = ""; Store.setPref("aiOn", true); ver++ } }
+                Btn("키 저장", primary = true, modifier = Modifier.weight(1f)) { if (key.isNotBlank()) { Store.setPref("aiKey", key); key = ""; Store.setPref("aiOn", true); share(); ver++ } }
                 if (has) Btn(if (on) "끄기" else "켜기", modifier = Modifier.weight(1f)) { Store.setPref("aiOn", !on); Store.setPref("aiOff", on); ver++ }
-                if (has) Btn("키 지우기", modifier = Modifier.weight(1f)) { Store.setPref("aiKey", ""); ver++ }
+                if (has) Btn("키 지우기", modifier = Modifier.weight(1f)) { Store.setPref("aiKey", ""); share(); ver++ }
             }
             ChoiceRow("하루 최대", listOf(100, 300, 1000).map { "${it}번" to it }, Store.prefInt("aiLimit", 300)) { Store.setPref("aiLimit", it); ver++ }
         }

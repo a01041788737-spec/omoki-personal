@@ -106,7 +106,7 @@ object Reminders {
         val mails = Store.s.mails
         val primed = Store.prefBool("mailPrimed", false)
         val fresh = mails.filter { it.id !in seen }
-        if (primed) fresh.take(3).forEach { m -> notify(ctx, CH_MAIL, ("m" + m.id).hashCode(), "✉️ ${m.sender}", m.subject, url = "https://mail.google.com/") }
+        if (primed) fresh.take(3).forEach { m -> notify(ctx, CH_MAIL, ("m" + m.id).hashCode(), "✉️ ${m.sender}", m.subject, url = "mail:" + m.id) }
         Store.setPref("seenMail", (mails.map { it.id } + seen).take(200).joinToString(","))
         Store.setPref("mailPrimed", true)
     }

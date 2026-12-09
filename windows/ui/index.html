@@ -715,7 +715,7 @@ function renderEvent(){
       <div class="field"><label>길이</label><div class="lens" id="lens">${[[30,'30분'],[60,'1시간'],[90,'1시간 30분'],[120,'2시간'],[180,'3시간'],[0,'종일']].map(([v,t]) => `<button data-len="${v}" class="${v === lenMin ? 'on' : ''}">${t}</button>`).join('')}</div></div>
       <div class="field"><label for="evLoc">장소 (선택)</label><input id="evLoc" placeholder="예) 3층 회의실"></div>
       <button class="btn primary" id="evAdd" data-act="evAdd" style="justify-content:center;padding:11px">캘린더에 추가</button>
-      <div class="note">회사 구글 계정의 기본 캘린더에 바로 추가돼요.</div></div>
+      <div class="note">내 구글 계정의 기본 캘린더에 바로 추가돼요.</div></div>
       <div id="evList"></div>`;
     formBuilt = 'event';
     if (S.prefill) prefillEvent(S.prefill);
@@ -895,13 +895,13 @@ function renderSet(){
   }
   if ($('hkNow')) $('hkNow').textContent = '지금 단축키: ' + hkLabel();
   document.querySelectorAll('#hkChoice label').forEach(l => { const on = l.dataset.hk === (S.settings.hotkey || 'win'); l.classList.toggle('on', on); l.querySelector('input').checked = on; });
-  const gs = $('gasStatus'); gs.className = 'status-line ' + st[0]; gs.textContent = S.gas.loginOpen ? (S.gas.loginErr || '로그인 창에서 회사 구글 계정으로 로그인해 주세요') : S.gas.syncing ? '연결 확인하는 중...' : st[1];
+  const gs = $('gasStatus'); gs.className = 'status-line ' + st[0]; gs.textContent = S.gas.loginOpen ? (S.gas.loginErr || '로그인 창에서 내 구글 계정으로 로그인해 주세요') : S.gas.syncing ? '연결 확인하는 중...' : st[1];
   const ab = $('acctBox'), acKey = [S.gas.account, S.gas.accountName, S.gas.accountEmail, !!S.gas.loginOpen].join('|');
   if (ab && ab.dataset.k !== acKey){
     ab.dataset.k = acKey;
     ab.innerHTML = S.gas.account
       ? `<div class="acct"><div class="av">${esc((S.gas.accountName || S.gas.account).slice(0, 1).toUpperCase())}</div><div class="main"><div><b>${esc(S.gas.accountName || S.gas.account)}</b> <span class="sub">· ${esc(S.gas.account)}</span></div><div class="sub">${esc(S.gas.accountEmail || '구글 계정 연결 확인 중')}</div></div></div>
-         <div class="actions" style="margin:0"><button class="btn" data-act="relogin">다시 로그인</button><button class="btn ghost" data-act="logout">로그아웃</button></div>`
+         <div class="actions" style="margin:0"><button class="btn" data-act="rename">이름 바꾸기</button><button class="btn" data-act="relogin">다시 로그인</button><button class="btn ghost" data-act="logout">로그아웃</button></div>`
       : `<div class="note">내 구글 계정(오목이 서버 주인 계정)으로 로그인하면 바로 연결돼요.</div>
          <button class="btn primary" data-act="login" style="justify-content:center;padding:11px">${S.gas.loginOpen ? '로그인 창 다시 열기' : '로그인'}</button>
          <button class="btn ghost" data-act="loginBrowser" style="align-self:flex-start;font-size:12px">로그인 창에서 구글 로그인이 막히면: 크롬으로 로그인</button>`;
@@ -1131,6 +1131,7 @@ document.addEventListener('click', async e => {
     case 'loginBrowser': {
       r = await api('/api/account', {op: 'loginBrowser', id: 'me'}); break;
     }
+    case 'rename': { const v = prompt('오목이가 부를 내 이름', S.gas.accountName || ''); if (v === null) return; r = await api('/api/settings', {accountName: v.trim()}); break; }
     case 'relogin': r = await api('/api/account', {op: 'login', id: 'me'}); break;
     case 'logout': if (!(await ask('로그아웃할까요?', '캘린더·메일 연결이 끊겨요. (할 일·메모는 그대로예요)', '로그아웃'))) return; r = await api('/api/account', {op: 'logout'}); break;
     case 'connect': {
