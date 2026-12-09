@@ -17,7 +17,7 @@ object Ai {
     private val http by lazy { OkHttpClient.Builder().callTimeout(50, TimeUnit.SECONDS).build() }
 
     fun key(): String = Store.pref("aiKey")
-    fun on(): Boolean = Store.prefBool("aiOn", true) && key().isNotBlank()
+    fun on(): Boolean = key().isNotBlank()   // 휴대폰은 PC 키로 늘 자동 연결
     fun limit(): Int = Store.prefInt("aiLimit", 300)
     fun usedToday(): Int = if (Store.pref("aiDay") == Kt.todayKey()) Store.prefInt("aiCount", 0) else 0
 

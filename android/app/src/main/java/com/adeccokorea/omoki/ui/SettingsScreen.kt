@@ -98,7 +98,7 @@ fun SettingsScreen(st: AppState, vm: AppVm) {
                 }
             }
         }
-        item { AiCard() }
+        item { AiCard(st) }
         item {
             CardBox {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -282,30 +282,15 @@ private fun <V> ChoiceRow(title: String, opts: List<Pair<String, V>>, cur: V, on
 }
 
 @Composable
-private fun AiCard() {
-    var ver by remember { mutableIntStateOf(0) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val share = { Store.setPref("aiKeySetAt", System.currentTimeMillis()); if (Store.s.account.signedIn) scope.launch { try { com.adeccokorea.omoki.data.Sync.shareAi() } catch (_: Exception) { } } }
-    var key by remember { mutableStateOf("") }
-    val has = ver.let { Store.pref("aiKey").isNotBlank() }
-    val on = Store.prefBool("aiOn", true)
+private fun AiCard(st: AppState) {
+    val has = Store.pref("aiKey").isNotBlank()
     CardBox {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHead("Claude 연결", if (has && on) "오늘 ${com.adeccokorea.omoki.data.Ai.usedToday()}/${com.adeccokorea.omoki.data.Ai.limit()}번" else if (has) "꺼짐" else "")
-            Text("오목이가 못 알아들은 말은 Claude 가 대화하듯 답해요. 앞 대화도 1시간 동안 기억해요. PC·휴대폰 어느 쪽에서 키를 넣거나 바꿔도 바로 서로 맞춰져요. 할 일·일정 이름과 지금 시각을 같이 보내고, '메모'를 말할 때만 최근 메모를 보내요.", style = T.Small)
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Paper).padding(horizontal = 12.dp, vertical = 12.dp)) {
-                Box(Modifier.weight(1f)) {
-                    if (key.isEmpty()) Text(if (has) "저장됨 · 바꾸려면 새 키 입력" else "API 키 (sk-ant-...)", style = T.Body.copy(color = C.Faint))
-                    BasicTextField(key, { key = it.trim() }, singleLine = true, textStyle = T.Body, cursorBrush = SolidColor(C.Accent), modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("키 저장", primary = true, modifier = Modifier.weight(1f)) { if (key.isNotBlank()) { Store.setPref("aiKey", key); key = ""; Store.setPref("aiOn", true); share(); ver++ } }
-                if (has) Btn(if (on) "끄기" else "켜기", modifier = Modifier.weight(1f)) { Store.setPref("aiOn", !on); Store.setPref("aiOff", on); ver++ }
-                if (has) Btn("키 지우기", modifier = Modifier.weight(1f)) { Store.setPref("aiKey", ""); share(); ver++ }
-            }
-            ChoiceRow("하루 최대", listOf(100, 300, 1000).map { "${it}번" to it }, Store.prefInt("aiLimit", 300)) { Store.setPref("aiLimit", it); ver++ }
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SectionHead("Claude 연결", if (has) "오늘 ${com.adeccokorea.omoki.data.Ai.usedToday()}번 사용" else "")
+            Text(if (has) "✅ 연결됨" else "⚪ 연결 안 됨", style = T.Title.copy(color = if (has) C.Accent else C.Faint))
+            Text(if (has) "PC 오목이에 넣은 키로 자동 연결돼요. 키를 바꾸면 휴대폰도 바로 따라 바뀌어요."
+                 else if (st.account.signedIn) "PC 오목이 설정 > Claude 연결에서 API 키를 넣으면 여기도 자동으로 연결돼요."
+                 else "로그인하면 PC 오목이에 넣은 Claude 키로 자동 연결돼요.", style = T.Small)
         }
     }
 }
