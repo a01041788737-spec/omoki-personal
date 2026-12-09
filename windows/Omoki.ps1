@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.26.2'
+$AppVersion = '3.26.3'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -2142,8 +2142,9 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
             $UI.adding = $false
             if (-not $err) {
                 Notify ("캘린더에 넣었어요!`n· {0} ({1})" -f $ctx.title, $ctx.label) 6; Play-Chirp 'done'
+                Chat-Add $false ("✅ 캘린더에 넣었어요 · {0} ({1})" -f $ctx.title, $ctx.label)
                 $S.nextSync = Get-Date; $CalCache.Clear()
-            } else { Notify ("일정을 못 넣었어요.`n" + $err) 8; Play-Chirp 'oops' }
+            } else { Notify ("일정을 못 넣었어요.`n" + $err) 8; Play-Chirp 'oops'; Chat-Add $false ("⚠️ 일정을 못 넣었어요 · " + $err); Write-Log "일정 넣기 실패: $err" }
         }
     }
 }
@@ -4601,12 +4602,12 @@ function Ai-ActResult([string]$kind, $ctx, $r) {
     if (-not $r.ok) {
         if ($kind -eq 'brain') { Write-Log "기억 저장 실패: $($r.error)"; return }
         if ($kind -eq 'mailget') { $AI.follow = $null }
-        Play-Chirp 'oops'; Show-Bubble ("하지 못했어요.`n" + [string]$r.error) 7; return
+        Play-Chirp 'oops'; Show-Bubble ("하지 못했어요.`n" + [string]$r.error) 7; Chat-Add $false ("⚠️ 하지 못했어요 · " + [string]$r.error); return
     }
     $d = $r.data
     switch ($kind) {
-        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 (Get-CalUrl); $S.nextSync = Get-Date; $CalCache.Clear() }
-        'draft' { Play-Chirp 'done'; Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 (Get-MailUrl 'drafts') }
+        'evedit' { Play-Chirp 'done'; Chat-Add $false $(if ($d.del) { "🗑 캘린더에서 지웠어요 · $($d.title)" } else { "✅ 캘린더를 바꿨어요 · $($d.title)" }); Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 (Get-CalUrl); $S.nextSync = Get-Date; $CalCache.Clear() }
+        'draft' { Play-Chirp 'done'; Chat-Add $false ("✉ 답장 초안을 지메일 임시보관함에 넣었어요" + $(if ($d.subject) { " · $($d.subject)" } else { '' })); Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 (Get-MailUrl 'drafts') }
         'brain' { if ($null -ne $d.brain) { $Cfg.brain = @($d.brain | ForEach-Object { [string]$_ }); Save-Settings } }
         'push' { Play-Chirp 'done'; Show-Bubble '휴대폰으로 보냈어요 📱 (휴대폰 오목이가 동기화할 때 알려 줘요)' 5 }
         'mailget' {
