@@ -92,7 +92,7 @@ function handle_(p) {
 
 // ---------------- 로그인 (오목이 로그인 창에서 열림) ----------------
 function loginPage_(p) {
-  let ok = false, msg = '', u = null;
+  let ok = false, msg = '', u = null, other = false;
   let id = normId_(p.id);
   const token = String(p.token || ''), os = String(p.os || '').slice(0, 10);
   try {
@@ -100,7 +100,7 @@ function loginPage_(p) {
     if (!id || id === 'me') {
       const adm = String(SP_().getProperty('ADMIN') || '').toLowerCase();
       if (!adm) { SP_().setProperty('ADMIN', me_()); id = soloId_(); }
-      else if (adm !== me_()) { id = ''; msg = '이 오목이는 주인 구글 계정(' + maskMail_(adm) + ')으로만 연결할 수 있어요. 로그인 창에서 그 계정을 골라 주세요.'; }
+      else if (adm !== me_()) { id = ''; other = true; msg = '이 오목이는 주인 구글 계정(' + maskMail_(adm) + ')으로만 연결할 수 있어요. 로그인 창에서 그 계정을 골라 주세요.'; }
       else id = soloId_();
     }
     if (msg) { }
@@ -128,7 +128,9 @@ function loginPage_(p) {
   const esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   const body = ok
     ? '<div class="ico">✓</div><h1>연결됐어요!</h1><p><b>' + esc(u.name || u.id) + '</b> · ' + esc(me_()) + '</p><p class="s">이 창은 곧 닫혀요.</p>'
-    : '<div class="ico err">!</div><h1>연결하지 못했어요</h1><p>' + esc(msg) + '</p><p class="s">창을 닫고 다시 해 주세요.</p>';
+    : '<div class="ico err">!</div><h1>연결하지 못했어요</h1><p>' + esc(msg) + '</p>'
+      + (other ? '<p style="margin-top:16px"><a style="color:#7B93FF" href="https://accounts.google.com/Logout?continue=' + encodeURIComponent('https://accounts.google.com/ServiceLogin?continue=' + encodeURIComponent(ScriptApp.getService().getUrl() + '?page=login&id=me&token=' + encodeURIComponent(token) + '&os=' + encodeURIComponent(os))) + '">이 창의 구글 계정을 모두 로그아웃하고 다시 로그인</a></p>' : '')
+      + '<p class="s">창을 닫고 다시 해 주세요.</p>';
   const title = ok ? 'OMOKI_OK|' + me_() + '|' + (u.name || u.id) : 'OMOKI_ERR|' + msg;
   return HtmlService.createHtmlOutput('<style>body{font-family:-apple-system,"Malgun Gothic",sans-serif;background:#15171C;color:#ECEEF2;display:flex;align-items:center;justify-content:center;height:90vh;margin:0;text-align:center}'
       + '.ico{width:64px;height:64px;border-radius:50%;background:#1C3530;color:#3FD1AE;font-size:34px;line-height:64px;margin:0 auto 14px}.ico.err{background:#3A2224;color:#FF6B6E}'
