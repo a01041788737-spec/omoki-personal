@@ -90,19 +90,26 @@ fun ChatScreen(st: AppState, vm: AppVm) {
                 if (vm.thinking) Typing()
             }
         }
-        val slashItems = if (slashOpen(input)) slashFilter(vm.ast.slashList(), input.drop(1)) else emptyList()
-        val pick: (com.adeccokorea.omoki.assistant.Assistant.SlashItem) -> Unit = { it -> if (it.s.endsWith(" ")) input = it.s else { vm.send(it.s, act); input = "" } }
+        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        var slashOff by remember { mutableStateOf<String?>(null) }   // 닫은 목록은 글이 바뀔 때까지 안 띄워요
+        val slashItems = if (slashOpen(input) && input != slashOff) slashFilter(vm.ast.slashList(), input.drop(1)) else emptyList()
+        val pick: (com.adeccokorea.omoki.assistant.Assistant.SlashItem) -> Unit = { it -> if (it.s.endsWith(" ")) { input = it.s; try { fr.requestFocus() } catch (_: Exception) { } } else { vm.send(it.s, act); input = "" } }
         AnimatedVisibility(slashItems.isNotEmpty(), enter = fadeIn(tween(140)) + slideInVertically(tween(180)) { it / 6 }, exit = androidx.compose.animation.fadeOut(tween(100))) {
-            SlashMenu(slashItems, input.drop(1), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), onPick = pick)
+            SlashMenu(slashItems, input.drop(1), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), onClose = { slashOff = input }, onPick = pick)
         }
         if (slashItems.isEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("/ 명령 목록", color = C.AccentSoft, textColor = C.Accent, border = C.AccentSoft) { input = "/" }
+            Pill("/ 명령 목록", color = C.AccentSoft, textColor = C.Accent, border = C.AccentSoft) { input = "/"; slashOff = null; try { fr.requestFocus(); kb?.show() } catch (_: Exception) { } }
             Suggest.forEach { s -> Pill(s) { vm.send(s, act) } }
         }
         VoiceBar(MicBus.voice, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         MicBus.voice?.let { v -> LaunchedEffect(v.heard) { if (v.listening && v.heard.isNotEmpty()) input = v.heard }; LaunchedEffect(v.listening) { if (!v.listening && input == v.heard) input = "" } }
-        InputBar(input, { input = it }, onSend = { if (slashItems.isNotEmpty()) pick(slashItems[0]) else { vm.send(input, act); input = "" } }, onMic = { MicBus.request?.invoke() },
-            hint = "오목이에게 말하기 · / 명령 목록",
+        InputBar(input, { input = it; if (it != slashOff) slashOff = null }, onSend = {
+                // 목록이 떠 있어도 내가 쓴 명령이 정확하면 그대로 보내요
+                val exact = slashItems.any { x -> x.s.trim() == input.trim() }
+                if (slashItems.isNotEmpty() && !exact) pick(slashItems[0]) else if (input.isNotBlank()) { vm.send(input, act); input = "" }
+            }, onMic = { MicBus.request?.invoke() },
+            hint = "오목이에게 말하기 · / 명령 목록", focus = fr,
             modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp))
     }
 }

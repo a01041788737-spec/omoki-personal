@@ -2,6 +2,7 @@ package com.adeccokorea.omoki
 
 import android.Manifest
 import android.content.Intent
+import com.adeccokorea.omoki.BuildConfig
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -121,6 +122,13 @@ class MainActivity : ComponentActivity() {
         vm.refresh()
         Widgets.updateAllAsync(this)
         com.adeccokorea.omoki.pet.PetService.syncWithPref(this)
+        // 오목이를 켜 뒀는데 '다른 앱 위에 표시' 권한이 꺼져 있으면 (업데이트 뒤 등) 바로 다시 켜는 화면으로
+        if (Store.prefBool("petOn", false) && !com.adeccokorea.omoki.pet.PetService.canShow(this) && Store.prefInt("petAskVer", 0) != BuildConfig.VERSION_CODE) {
+            Store.setPref("petAskVer", BuildConfig.VERSION_CODE)
+            vm.toast = "'다른 앱 위에 표시'가 꺼져 있어요. 오목이를 허용해 주세요 🐦"
+            try { startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) { }
+        }
+        try { (getSystemService(android.app.NotificationManager::class.java)).cancel(7702) } catch (_: Exception) { }
     }
 
     private fun handle(i: Intent?) {

@@ -53,14 +53,27 @@ class PetService : Service() {
         @Volatile var cur: PetService? = null
 
         fun canShow(ctx: Context) = Settings.canDrawOverlays(ctx)
-        fun start(ctx: Context) {
-            if (!canShow(ctx)) return
-            try { ctx.startForegroundService(Intent(ctx, PetService::class.java)) } catch (_: Exception) { }
+        fun start(ctx: Context): Boolean {
+            if (!canShow(ctx)) return false
+            return try { ctx.startForegroundService(Intent(ctx, PetService::class.java)); true } catch (_: Exception) { false }
         }
         fun stop(ctx: Context) { try { ctx.stopService(Intent(ctx, PetService::class.java)) } catch (_: Exception) { } }
         /** 오목이가 떠 있으면 말풍선으로 알려 줘요 */
         fun say(text: String, sec: Int = 6) { val s = cur ?: return; s.h.post { s.showBubble(text, sec) } }
         fun syncWithPref(ctx: Context) { if (Store.prefBool("petOn", false) && canShow(ctx)) start(ctx) else stop(ctx) }
+        /** 업데이트·재부팅 뒤: 다시 띄워 보고, 안 되면(권한 꺼짐·백그라운드 제한) 눌러서 다시 켜는 알림 */
+        fun afterUpdate(ctx: Context) {
+            if (!Store.prefBool("petOn", false)) return
+            if (!canShow(ctx)) { comeBack(ctx, "'다른 앱 위에 표시' 권한이 꺼졌어요", "눌러서 오목이를 다시 켜 주세요 (오목이 → 허용)", true); return }
+            if (!start(ctx)) comeBack(ctx, "오목이가 잠깐 쉬고 있어요", "눌러서 화면에 다시 띄우기", false)
+        }
+        private fun comeBack(ctx: Context, title: String, body: String, perm: Boolean) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel("petback") == null) nm.createNotificationChannel(NotificationChannel("petback", "화면 위 오목이 다시 켜기", NotificationManager.IMPORTANCE_DEFAULT))
+            val i = if (perm) Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)) else Intent(ctx, MainActivity::class.java)
+            val pi = PendingIntent.getActivity(ctx, 9, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            try { nm.notify(7702, NotificationCompat.Builder(ctx, "petback").setSmallIcon(R.drawable.ic_stat_bird).setContentTitle(title).setContentText(body).setAutoCancel(true).setContentIntent(pi).build()) } catch (_: Exception) { }
+        }
     }
 
     val h = Handler(Looper.getMainLooper())

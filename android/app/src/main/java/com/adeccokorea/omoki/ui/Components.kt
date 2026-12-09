@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -192,7 +193,7 @@ fun Pill(text: String, modifier: Modifier = Modifier, color: Color = C.Card, tex
 
 /** 아래쪽 입력칸 (글·말) */
 @Composable
-fun InputBar(value: String, onChange: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, modifier: Modifier = Modifier, hint: String = "오목이에게 말하기", accent: Color = C.Accent) {
+fun InputBar(value: String, onChange: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit, modifier: Modifier = Modifier, hint: String = "오목이에게 말하기", accent: Color = C.Accent, focus: androidx.compose.ui.focus.FocusRequester? = null) {
     // 밖에서 글이 바뀌면(명령 목록에서 고르기 등) 커서를 맨 끝으로
     var tfv by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))) }
     if (tfv.text != value) tfv = androidx.compose.ui.text.input.TextFieldValue(value, androidx.compose.ui.text.TextRange(value.length))
@@ -201,7 +202,8 @@ fun InputBar(value: String, onChange: (String) -> Unit, onSend: () -> Unit, onMi
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) Text(hint, style = T.Body.copy(color = C.Faint), maxLines = 1)
             BasicTextField(tfv, { v -> tfv = v; if (v.text != value) onChange(v.text) }, singleLine = true, textStyle = T.Body, cursorBrush = SolidColor(accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend() }), modifier = Modifier.fillMaxWidth())
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { onSend() }),
+                modifier = Modifier.fillMaxWidth().let { m -> if (focus != null) m.then(androidx.compose.ui.Modifier.focusRequester(focus)) else m })
         }
         val hasText = value.isNotBlank()
         Box(Modifier.size(40.dp).clip(CircleShape).background(accent).press { if (hasText) onSend() else onMic() }, contentAlignment = Alignment.Center) {
@@ -242,9 +244,16 @@ fun slashFilter(all: List<com.adeccokorea.omoki.assistant.Assistant.SlashItem>, 
 fun slashOpen(input: String) = input.startsWith("/") && !input.contains(' ')
 
 @Composable
-fun SlashMenu(items: List<com.adeccokorea.omoki.assistant.Assistant.SlashItem>, q: String, modifier: Modifier = Modifier, onPick: (com.adeccokorea.omoki.assistant.Assistant.SlashItem) -> Unit) {
+fun SlashMenu(items: List<com.adeccokorea.omoki.assistant.Assistant.SlashItem>, q: String, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null, onPick: (com.adeccokorea.omoki.assistant.Assistant.SlashItem) -> Unit) {
     Box(modifier.fillMaxWidth().shadow(14.dp, RoundedCornerShape(20.dp), clip = false).clip(RoundedCornerShape(20.dp)).background(C.Card).border(1.dp, C.Line, RoundedCornerShape(20.dp))) {
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), contentPadding = PaddingValues(6.dp)) {
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 230.dp), contentPadding = PaddingValues(6.dp)) {
+            // 목록을 닫고 그대로 계속 쓰기
+            if (onClose != null) item(key = "close") {
+                Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("명령 고르기 · 그냥 계속 써도 돼요", style = T.Tiny.copy(color = C.Faint), modifier = Modifier.weight(1f))
+                    Text("닫기 ✕", style = T.Tiny.copy(color = C.Accent), modifier = Modifier.clip(RoundedCornerShape(8.dp)).press(onClick = onClose).padding(8.dp))
+                }
+            }
             var last = ""
             items.forEachIndexed { i, it ->
                 if (it.g != last) { val g = it.g; item(key = "h$i") { Text(g, style = T.Tiny.copy(color = C.Faint, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), modifier = Modifier.padding(start = 12.dp, top = 10.dp, bottom = 3.dp)) }; last = it.g }

@@ -85,13 +85,14 @@ class QuickActivity : ComponentActivity() {
                                 Text(if (vm.thinking) "생각하는 중…" else last?.text ?: "", style = T.Body)
                             }
                         }
-                        val slashItems = if (com.adeccokorea.omoki.ui.slashOpen(input)) com.adeccokorea.omoki.ui.slashFilter(vm.ast.slashList(), input.drop(1)) else emptyList()
+                        var slashOff by remember { mutableStateOf<String?>(null) }
+                        val slashItems = if (com.adeccokorea.omoki.ui.slashOpen(input) && input != slashOff) com.adeccokorea.omoki.ui.slashFilter(vm.ast.slashList(), input.drop(1)) else emptyList()
                         val pick: (com.adeccokorea.omoki.assistant.Assistant.SlashItem) -> Unit = { it -> if (it.s.endsWith(" ")) input = it.s else { asked = true; vm.send(it.s, this@QuickActivity); input = "" } }
                         AnimatedVisibility(slashItems.isNotEmpty(), enter = fadeIn() + expandVertically()) {
-                            com.adeccokorea.omoki.ui.SlashMenu(slashItems, input.drop(1), onPick = pick)
+                            com.adeccokorea.omoki.ui.SlashMenu(slashItems, input.drop(1), onClose = { slashOff = input }, onPick = pick)
                         }
                         com.adeccokorea.omoki.ui.VoiceBar(voice)
-                        InputBar(input, { input = it }, onSend = { if (listening) stopListen(); if (slashItems.isNotEmpty()) pick(slashItems[0]) else if (input.isNotBlank()) { asked = true; vm.send(input, this@QuickActivity); input = "" } }, onMic = {
+                        InputBar(input, { input = it; if (it != slashOff) slashOff = null }, onSend = { if (listening) stopListen(); if (slashItems.isNotEmpty() && slashItems.none { x -> x.s.trim() == input.trim() }) pick(slashItems[0]) else if (input.isNotBlank()) { asked = true; vm.send(input, this@QuickActivity); input = "" } }, onMic = {
                             if (listening) stopListen() else listen()
                         }, hint = if (listening) "듣고 있어요…" else "내일 3시 회의 · / 명령 목록")
                         Text(Kt.mdw(System.currentTimeMillis()), style = T.Tiny.copy(color = C.Faint), modifier = Modifier.padding(start = 6.dp))

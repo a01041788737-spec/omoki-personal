@@ -205,7 +205,7 @@ class BootReceiver : BroadcastReceiver() {
         Store.init(ctx)
         Reminders.schedule(ctx)
         Reminders.startPeriodic(ctx)
-        com.adeccokorea.omoki.pet.PetService.syncWithPref(ctx)
+        com.adeccokorea.omoki.pet.PetService.afterUpdate(ctx)
     }
 }
 

@@ -1,11 +1,11 @@
 {
- "version": "3.26.0",
- "notes": "/맞춤법 (맞춤법·띄어쓰기만 고쳐서 클립보드로) · PC: 글 선택 후 Ctrl+Shift+Space 누르면 그 자리에서 고쳐 넣기 · 모자는 계절(12월 산타)만 남김",
+ "version": "3.26.1",
+ "notes": "휴대폰: 업데이트 뒤 화면 위 오목이 다시 켜기 (권한이 꺼졌으면 바로 허용 화면으로) · / 명령 목록이 떠 있어도 그대로 계속 쓰기 (닫기 버튼, 정확한 명령은 그대로 보내기)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "5127293703e1d63377fcbe83de00f359905e469e78c8a298ab68cbc228847bd1"
+    "sha256": "ea3a32fe7342f03d7e7cc3e8c3d20fbe3528ceed0462ac22a19876439c4515aa"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.26.0",
+  "version": "3.26.1",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "2e11c6f2925af8d6f254dd8d3232648ac474f7e68c49d8ab288d896539da9f21"
+    "sha256": "315fbdce58545d8194569c00a5746d49a7db6097a6287936ab15eaabb57f26e8"
    },
    {
     "path": "dmg/background.png",
