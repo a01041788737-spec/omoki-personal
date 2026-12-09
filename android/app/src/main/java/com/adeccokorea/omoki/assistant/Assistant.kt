@@ -285,7 +285,7 @@ class Assistant(private val ctx: Context) {
     }
     /** Claude 에게 맡기는 / 명령 */
     private suspend fun preset(t: String): Reply? {
-        val m = Regex("^/\\s*(브리핑|일지\\s*정리|주간\\s*회고|정리\\s*되돌리기|정리|할\\s*일\\s*뽑기|다듬기|존댓말|영어로|요약|기억\\s*목록|기억|잊어|다운로드\\s*정리)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
+        val m = Regex("^/\\s*(맞춤법|브리핑|일지\\s*정리|주간\\s*회고|정리\\s*되돌리기|정리|할\\s*일\\s*뽑기|다듬기|존댓말|영어로|요약|기억\\s*목록|기억|잊어|다운로드\\s*정리)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
         val k = m.groupValues[1].replace(Regex("\\s+"), ""); val arg = m.groupValues[2].trim()
         when (k) {
             "기억목록" -> { val b = brain(); return Reply(if (b.isEmpty()) "아직 기억해 둔 게 없어요.\n'/기억 내용' 으로 알려 주세요." else "기억해 둔 것 🧠\n" + b.takeLast(15).joinToString("\n") { "· $it" }) }
@@ -300,6 +300,7 @@ class Assistant(private val ctx: Context) {
             "일지정리" -> "오늘 기록과 남은 할 일로 업무일지 초안을 써 줘. 형식: [오늘 한 일] / [진행 중] / [내일 할 일], 각 줄은 · 로 짧게. 완성된 일지는 acts 의 clip 으로 클립보드에 넣고, reply 에도 일지를 보여 줘." to Flags(done = true, memo = true)
             "주간회고" -> "지난 7일 기록으로 주간 회고를 써 줘. [잘한 것] / [밀린 것] / [다음 주에 할 것] 으로 짧게. 완성본은 acts 의 clip 으로 클립보드에 넣고, reply 에도 보여 줘." to Flags(week = true)
             "정리", "할일뽑기" -> "'복사한 글'에서 해야 할 일과 일정(날짜·시간이 있는 약속)을 뽑아 오목이 명령(commands)으로 등록해 줘. 날짜가 없으면 할 일, 시간이 있으면 일정으로. reply 에는 무엇을 넣었는지 목록으로." to Flags(clip = true, clipText = clipT)
+            "맞춤법" -> "'복사한 글'의 맞춤법·띄어쓰기·오타만 고쳐 줘. 말투·단어 선택·문장 순서·줄바꿈·이모지는 그대로 둬. 고친 전체 글을 acts 의 clip 으로 넣고, reply 에는 고친 글을 먼저 보여 준 뒤 고친 곳을 '· 틀린 말 → 고친 말' 줄로 (최대 10줄). 고칠 게 없으면 acts 는 비우고 reply 는 '맞춤법 문제없어요 👍' 만." to Flags(clip = true, clipText = clipT)
             "다듬기" -> "'복사한 글'을 뜻은 그대로 두고 자연스럽고 깔끔한 업무용 문장으로 다듬어 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에 다듬은 글을 보여 줘." to Flags(clip = true, clipText = clipT)
             "존댓말" -> "'복사한 글'을 정중한 존댓말(업무 메일·메신저 말투)로 바꿔 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에 바꾼 글을 보여 줘." to Flags(clip = true, clipText = clipT)
             "영어로" -> "'복사한 글'을 자연스러운 업무용 영어로 번역해 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 번역문을 그대로 보여 줘." to Flags(clip = true, clipText = clipT)

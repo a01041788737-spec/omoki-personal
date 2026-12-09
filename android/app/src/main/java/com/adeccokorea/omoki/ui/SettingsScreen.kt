@@ -99,7 +99,6 @@ fun SettingsScreen(st: AppState, vm: AppVm) {
                 }
             }
         }
-        item { HatCard() }
         item { PetCard() }
         item { AiCard(st) }
         item {
@@ -279,36 +278,6 @@ private fun <V> ChoiceRow(title: String, opts: List<Pair<String, V>>, cur: V, on
             opts.forEach { (lab, v) ->
                 val on = v == sel
                 Pill(lab, color = if (on) C.Accent else C.Card, textColor = if (on) Color.White else C.Ink, border = if (on) C.Accent else C.Line) { sel = v; onPick(v) }
-            }
-        }
-    }
-}
-
-/** 오목이 모자 고르기 (앱 안·화면 위 오목이 모두) */
-@Composable
-private fun HatCard() {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    var cur by remember { mutableStateOf(com.adeccokorea.omoki.pet.Hat.pref()) }
-    CardBox {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHead("오목이 모자", "")
-            com.adeccokorea.omoki.pet.Hat.list.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { (k, label) ->
-                        val on = k == cur
-                        val img = when (k) { "auto" -> if (java.time.LocalDate.now().monthValue == 12) "santa" else ""; "none" -> ""; else -> k }
-                        Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (on) C.AccentSoft else C.Paper)
-                            .border(1.dp, if (on) C.Accent else C.Line, RoundedCornerShape(12.dp)).press {
-                                cur = k; Store.setPref("hat", k); HatState.hat = com.adeccokorea.omoki.pet.Hat.current()
-                                com.adeccokorea.omoki.pet.PetService.say(if (k == "none") "모자 벗었어요! 시원해요~" else "어때요? 잘 어울려요? 🐦", 3)
-                            }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            if (k == "none") Text("🚫", style = T.Title, modifier = Modifier.height(44.dp).padding(top = 8.dp))
-                            else androidx.compose.foundation.Image(androidx.compose.ui.graphics.ImageBitmap.imageResource(com.adeccokorea.omoki.pet.Hat.res(ctx, "blink1", img)), contentDescription = label,
-                                filterQuality = androidx.compose.ui.graphics.FilterQuality.None, modifier = Modifier.size(48.dp, 44.dp))
-                            Text(label, style = T.Tiny.copy(color = if (on) C.Accent else C.Sub))
-                        }
-                    }
-                }
             }
         }
     }

@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.25.2'
+$AppVersion = '3.26.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1501,12 +1501,7 @@ $FrameNames = @('blink1','blink2','blink3','blink4','flap1','flap2','flap3','fla
 $FR = @{}; $FL = @{}
 $script:FrameDir = $null
 function Get-SeasonDir {
-    # 모자: auto(계절 꾸미기) · none · santa · crown · ribbon · beanie · party · flowers · frog
-    $hat = [string]$Cfg.hat; if (-not $hat) { $hat = 'auto' }
-    if ($hat -eq 'none') { return $SpriteDir }
-    if ($hat -eq 'auto') { if ($Cfg.seasonal -and (Get-Date).Month -eq 12) { $hat = 'santa' } else { return $SpriteDir } }
-    $d = Join-Path $SpriteDir $(if ($hat -eq 'santa') { 'xmas' } else { $hat })
-    if ($hat -match '^[a-z]+$' -and (Test-Path (Join-Path $d 'blink1.png'))) { return $d }
+    if ($Cfg.seasonal -and (Get-Date).Month -eq 12) { $d = Join-Path $SpriteDir 'xmas'; if (Test-Path (Join-Path $d 'blink1.png')) { return $d } }
     return $SpriteDir
 }
 function Load-Frames {
@@ -2746,11 +2741,6 @@ function Invoke-Api([string]$path, $j) {
             }
             if ($null -ne $j.clipHistory -and -not $Cfg.clipHistory) { $Clip.items.Clear() }
             if ($null -ne $j.seasonal) { Apply-Look }
-            if ($null -ne $j.hat -and ([string]$j.hat) -match '^(auto|none|santa|crown|ribbon|beanie|party|flowers|frog)$') {
-                $Cfg.hat = [string]$j.hat; Save-Settings; Apply-Look
-                Wake-Up; Play-Chirp 'happy'; Show-Bubble $(if ($Cfg.hat -eq 'none') { '모자 벗었어요! 시원해요~' } else { '어때요? 잘 어울려요? 🐦' }) 3
-                return @{ ok = $true; message = '모자를 바꿨어요' }
-            }
             $lims = @{ stretchMin = @(0, 240); waterMin = @(0, 240); eyeMin = @(0, 120); focusMin = @(5, 120); breakMin = @(1, 60) }
             foreach ($k in $lims.Keys) {
                 if ($null -ne $j.$k) { $Cfg[$k] = [Math]::Max($lims[$k][0], [Math]::Min($lims[$k][1], [int]$j.$k)); $msg = '저장했어요'; if ($k -match '^(stretch|water|eye)Min$') { $Hl[$k -replace 'Min$', ''] = (Get-Date).AddMinutes([Math]::Max(1, [int]$Cfg[$k])) } }
@@ -3798,6 +3788,8 @@ public static class OmokiHotkey {
     private static IntPtr _hook = IntPtr.Zero;
     private static bool _swallowUp = false;
     public static volatile int Pressed = 0;
+    public static volatile int Fix = 0;    // Ctrl+Shift+Space: 선택한 글 맞춤법 고치기
+    private static bool _swallowFix = false;
     public static volatile int Mode = 1;   // 1 = Win+Space, 2 = Ctrl+Alt+Space
 
     [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr SetWindowsHookEx(int idHook, HookProc fn, IntPtr hMod, uint threadId);
@@ -3829,12 +3821,16 @@ public static class OmokiHotkey {
                     bool win = Down(0x5B) || Down(0x5C);
                     bool ctrl = Down(0x11), alt = Down(0x12), shift = Down(0x10);
                     bool hit = (Mode == 1) ? (win && !ctrl && !alt && !shift) : (ctrl && alt && !win && !shift);
+                    if (ctrl && shift && !alt && !win) { if (!_swallowFix) Fix++; _swallowFix = true; return (IntPtr)1; }
                     if (hit) {
                         if (!_swallowUp) Pressed++;
                         _swallowUp = true;
                         keybd_event(0xE8, 0, 0, UIntPtr.Zero); keybd_event(0xE8, 0, 2, UIntPtr.Zero); // 시작 메뉴가 열리지 않게 + 포커스 권한
                         return (IntPtr)1;
                     }
+                } else if (isUp && _swallowFix) {
+                    _swallowFix = false;
+                    return (IntPtr)1;
                 } else if (isUp && _swallowUp) {
                     _swallowUp = false;
                     return (IntPtr)1;
@@ -4375,6 +4371,7 @@ function Start-AiAsk([string]$text, [hashtable]$opt) {
         Add-Type -AssemblyName System.Net.Http
         if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(45) }
         $AI.text = $text
+        $AI.pasteTo = $(if ($opt.pasteTo) { $opt.pasteTo } else { [IntPtr]::Zero })
         $AI.follow = $opt.follow
         if (-not $opt.follow) { $lastMe = @($Chat | Where-Object { $_.me } | Select-Object -Last 1); if (-not $lastMe -or $lastMe[0].text -ne $text -or ((Now-Ms) - [long]$lastMe[0].at) -gt 15000) { Chat-Add $true $text } }
         $ask = if ($opt.prompt) { [string]$opt.prompt } else { $text }
@@ -4432,7 +4429,7 @@ function Tick-Ai {
     }
     $AI.follow = $null
     if (-not $j) { Wake-Up; Ai-Say $(if ($txt) { $txt.Trim() } else { '음… 잘 모르겠어요.' }) $false; return }
-    $plan = @{ text = $AI.text; cmds = @($j.commands | Where-Object { $_ } | ForEach-Object { [string]$_ } | Select-Object -First 8); acts = @($j.acts | Where-Object { $_ } | Select-Object -First 8); reply = ([string]$j.reply).Trim(); evMap = $AI.evMap; mailMap = $AI.mailMap }
+    $plan = @{ pasteTo = $AI.pasteTo; text = $AI.text; cmds = @($j.commands | Where-Object { $_ } | ForEach-Object { [string]$_ } | Select-Object -First 8); acts = @($j.acts | Where-Object { $_ } | Select-Object -First 8); reply = ([string]$j.reply).Trim(); evMap = $AI.evMap; mailMap = $AI.mailMap }
     $risky = @($plan.acts | Where-Object { [string]$_.t -in @('event_edit', 'event_del', 'tidy_downloads') })
     if ($risky.Count) {
         $AI.pending = $plan; $AI.pendingAt = Get-Date
@@ -4498,6 +4495,11 @@ function Ai-RunPlan($plan) {
         try { $r = Ai-RunAct $a $plan; if ($r.fail) { $fail++ }; if ($r.note) { $notes += [string]$r.note }; if ($r.url) { $url = [string]$r.url } } catch { $fail++; Write-Log "Claude 동작 오류: $($a.t) $_" }
     }
     $reply = [string]$plan.reply
+    # 맞춤법 단축키: 고친 글을 원래 창에 바로 바꿔 넣어요
+    if ($plan.pasteTo -and $plan.pasteTo -ne [IntPtr]::Zero -and @($plan.acts | Where-Object { [string]$_.t -eq 'clip' }).Count) {
+        $Q.pasteHwnd = $plan.pasteTo; $Q.pasteAt = (Get-Date).AddMilliseconds(150); $Q.pasteStage = 1
+        $notes = @($notes | Where-Object { $_ -notmatch '복사해 뒀어요' }); $notes += '· 선택한 글을 고친 글로 바꿨어요 (Ctrl+Z 로 되돌리기)'
+    }
     if ($notes.Count) { $reply = ($reply + "`n" + ($notes -join "`n")).Trim() }
     if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
     if ($plan.cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
@@ -4679,7 +4681,7 @@ function Undo-Tidy {
 }
 # Claude 에게 맡기는 / 명령 (브리핑·일지·회고·복사한 글)
 function Ai-Preset([string]$t) {
-    $m = [regex]::Match($t.Trim(), '^/\s*(브리핑|일지\s*정리|주간\s*회고|정리\s*되돌리기|정리|할\s*일\s*뽑기|다듬기|존댓말|영어로|요약|기억\s*목록|기억|잊어|다운로드\s*정리)\s*(.*)$', 'Singleline')
+    $m = [regex]::Match($t.Trim(), '^/\s*(맞춤법|브리핑|일지\s*정리|주간\s*회고|정리\s*되돌리기|정리|할\s*일\s*뽑기|다듬기|존댓말|영어로|요약|기억\s*목록|기억|잊어|다운로드\s*정리)\s*(.*)$', 'Singleline')
     if (-not $m.Success) { return $null }
     $k = $m.Groups[1].Value -replace '\s+', ''; $arg = $m.Groups[2].Value.Trim()
     $fl = @{}; $pr = ''; $lb = $k
@@ -4688,6 +4690,7 @@ function Ai-Preset([string]$t) {
         '일지정리' { $fl.done = $true; $fl.memo = $true; $pr = '오늘 기록과 남은 할 일로 업무일지 초안을 써 줘. 형식: [오늘 한 일] / [진행 중] / [내일 할 일], 각 줄은 · 로 짧게. 완성된 일지는 acts 의 clip 으로 클립보드에 넣고, reply 에는 요약 한두 줄만.' }
         '주간회고' { $fl.week = $true; $pr = '지난 7일 기록으로 주간 회고를 써 줘. [잘한 것] / [밀린 것] / [다음 주에 할 것] 으로 짧게. 완성본은 acts 의 clip 으로 클립보드에 넣고, reply 에는 핵심 세 줄만.' }
         { $_ -in @('정리', '할일뽑기') } { $fl.clip = $true; $pr = "'복사한 글'에서 해야 할 일과 일정(날짜·시간이 있는 약속)을 뽑아 오목이 명령(commands)으로 등록해 줘. 날짜가 없으면 할 일, 시간이 있으면 일정으로. reply 에는 무엇을 넣었는지 목록으로." }
+        '맞춤법' { $fl.clip = $true; $pr = "'복사한 글'의 맞춤법·띄어쓰기·오타만 고쳐 줘. 말투·단어 선택·문장 순서·줄바꿈·이모지는 그대로 둬. 고친 전체 글을 acts 의 clip 으로 넣고, reply 에는 고친 곳만 '· 틀린 말 → 고친 말' 줄로 (최대 10줄, 설명 없이). 고칠 게 없으면 acts 는 비우고 reply 는 '맞춤법 문제없어요 👍' 만." }
         '다듬기' { $fl.clip = $true; $pr = "'복사한 글'을 뜻은 그대로 두고 자연스럽고 깔끔한 업무용 문장으로 다듬어 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 무엇을 고쳤는지 한 줄만." }
         '존댓말' { $fl.clip = $true; $pr = "'복사한 글'을 정중한 존댓말(업무 메일·메신저 말투)로 바꿔 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 는 한 줄만." }
         '영어로' { $fl.clip = $true; $pr = "'복사한 글'을 자연스러운 업무용 영어로 번역해 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 번역문을 그대로 보여 줘." }
@@ -4699,7 +4702,7 @@ function Ai-Preset([string]$t) {
         '다운로드정리' { return @{ type = 'ai'; label = '✨ 다운로드 폴더 정리'; prompt = '다운로드 폴더를 정리해 줘 (acts: tidy_downloads).'; flags = @{} } }
     }
     if ($arg -and $fl.clip) { $fl.cliptext = $arg }
-    return @{ type = 'ai'; label = "✨ Claude · /$($m.Groups[1].Value)"; prompt = $pr; flags = $fl; big = ($k -in @('일지정리', '주간회고', '브리핑', '정리', '할일뽑기')) }
+    return @{ type = 'ai'; label = "✨ Claude · /$($m.Groups[1].Value)"; prompt = $pr; flags = $fl; big = ($k -in @('일지정리', '주간회고', '브리핑', '정리', '할일뽑기', '맞춤법')) }
 }
 
 function Submit-Quick {
@@ -4957,8 +4960,42 @@ function Check-Quick {
         if ($qf.Left -ne $px -or $qf.Top -ne $py) { $qf.Location = New-Object System.Drawing.Point($px, $py) }
     }
 }
+# ---- Ctrl+Shift+Space: 드래그로 선택한 글 → 맞춤법·띄어쓰기 고쳐서 그 자리에 바꿔 넣기 ----
+$Fix = @{ seen = 0; stage = 0; at = [datetime]::MinValue; hwnd = [IntPtr]::Zero; old = '' }
+function Check-Fix {
+    $n = [OmokiHotkey]::Fix
+    if ($n -ne $Fix.seen) {
+        $Fix.seen = $n
+        if (-not (Test-AiOn)) { Wake-Up; Show-Bubble "맞춤법 고치기는 Claude 연결이 필요해요.`n(수첩 > 설정 > Claude 연결)" 5; return }
+        if ($AI.task) { Show-Bubble '앞의 부탁을 아직 하고 있어요…' 3; return }
+        $Fix.hwnd = [OmokiSys]::GetForegroundWindow(); $Fix.stage = 1; $Fix.at = (Get-Date).AddSeconds(2)
+        return
+    }
+    if ($Fix.stage -eq 0) { return }
+    $now = Get-Date
+    if ($Fix.stage -eq 1) {
+        # 손가락을 다 뗄 때까지 기다렸다가 복사 (Ctrl·Shift 를 누른 채면 다른 단축키가 돼요)
+        $held = ([System.Windows.Forms.Control]::ModifierKeys -ne 'None')
+        if ($held -and $now -lt $Fix.at) { return }
+        $Fix.old = ''; try { $Fix.old = [System.Windows.Forms.Clipboard]::GetText() } catch { }
+        try { [System.Windows.Forms.Clipboard]::Clear() } catch { }
+        try { [void][OmokiSys]::SetForegroundWindow($Fix.hwnd); [System.Windows.Forms.SendKeys]::SendWait('^c') } catch { }
+        $Fix.stage = 2; $Fix.at = $now.AddMilliseconds(350); return
+    }
+    if ($Fix.stage -eq 2 -and $now -ge $Fix.at) {
+        $Fix.stage = 0
+        $tx = ''; try { $tx = [System.Windows.Forms.Clipboard]::GetText() } catch { }
+        if (-not $tx.Trim()) {
+            if ($Fix.old) { [void](Set-Clip $Fix.old) }
+            Wake-Up; Show-Bubble "고칠 글을 먼저 드래그로 선택한 다음`nCtrl + Shift + Space 를 눌러 주세요." 5; return
+        }
+        $pz = Ai-Preset ('/맞춤법 ' + $tx)
+        if ($pz -and (Start-AiAsk '✨ 맞춤법 고치기' @{ prompt = [string]$pz.prompt; flags = $pz.flags; big = $true; wait = '맞춤법 보는 중… ✏️'; pasteTo = $Fix.hwnd })) { }
+    }
+}
 $script:LastHotkeyAt = [datetime]::MinValue
 function Check-Hotkey {
+    try { Check-Fix } catch { Write-Log "맞춤법 단축키 오류: $_"; $Fix.stage = 0 }
     $n = [OmokiHotkey]::Pressed
     if ($n -eq $script:HotkeySeen) { return }
     $script:HotkeySeen = $n
