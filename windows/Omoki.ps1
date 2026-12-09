@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.18.2'
+$AppVersion = '3.19.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -84,7 +84,7 @@ $Cfg = @{
     city = '서울'; geoCity = ''; lat = $null; lon = $null; weatherOn = $true
     pcAlert = $true; diskWarnDate = ''; clipHistory = $true; snipPaste = $true; backupAt = ''
     autoUpdate = $true; lastVersion = ''; updateNotes = ''; updateFrom = ''; onboarded = $false
-    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0; aiShared = ''
+    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0; aiShared = ''; brain = @()
 }
 if (Test-Path $SettingsFile) {
     try {
@@ -1310,6 +1310,12 @@ function Run-Intent($ac, [bool]$fromNotebook = $false, [bool]$inner = $false) {
 function Get-QuickAction([string]$text) {
     $t = $text.Trim()
     if (-not $t) { return $null }
+    if ($AI.pending -and ((Get-Date) - $AI.pendingAt).TotalMinutes -le 10) {
+        $yn = Ai-YesNo $t
+        if ($yn -gt 0) { return @{ type = 'aiok'; label = '✨ Claude 가 제안한 일 실행하기' } }
+        if ($yn -lt 0) { return @{ type = 'aino'; label = '제안 취소하기' } }
+    }
+    if ($t.StartsWith('/')) { $pz = Ai-Preset $t; if ($pz) { return $pz } }
     $c = Try-Calc $t; if ($c) { return $c }
     $c = Try-DateCalc $t; if ($c) { return $c }
     $c = Try-Convert $t; if ($c) { return $c }
@@ -1349,6 +1355,8 @@ function Get-ActionHint($a) {
         'snip' { if ($Cfg.snipPaste) { return 'Enter: 하던 창에 바로 붙여넣기' } else { return 'Enter: 복사' } }
         'cmd' { return 'Enter: 실행 · Esc 닫기' }
         'intent' { if ($a.op -in @('chat', 'info', 'help')) { return 'Enter: 물어보기 · Esc 닫기' } else { return 'Enter: 실행 · Esc 닫기' } }
+        'ai' { return 'Enter: Claude 에게 맡기기 · Esc 닫기' }
+        { $_ -in @('aiok', 'aino', 'brain', 'tidyundo') } { return 'Enter: 실행 · Esc 닫기' }
     }
     return 'Esc 닫기'
 }
@@ -1358,6 +1366,20 @@ function Run-QuickAction($a, [bool]$fromNotebook = $false) {
     }
     switch ($a.type) {
         'none' { return @{ message = $a.label; fail = $true } }
+        'aiok' { return (Ai-Confirm $true) }
+        'aino' { return (Ai-Confirm $false) }
+        'ai' {
+            if (-not (Test-AiOn)) { return @{ message = 'Claude 연결이 필요해요 (설정 > Claude 연결)'; fail = $true } }
+            if (Start-AiAsk ([string]$a.label) @{ prompt = [string]$a.prompt; flags = $a.flags; big = [bool]$a.big }) { return @{ message = ''; hide = $true } }
+            return @{ message = 'Claude 에게 물어보지 못했어요'; fail = $true }
+        }
+        'brain' {
+            if ($a.list) { $l = @($Cfg.brain | Where-Object { $_ }); Show-Bubble $(if ($l.Count) { "기억해 둔 것 🧠`n" + (@($l | Select-Object -Last 12 | ForEach-Object { '· ' + $_ }) -join "`n") } else { "아직 기억해 둔 게 없어요.`n'/기억 내용' 으로 알려 주세요." }) 15; return @{ message = ''; hide = $true } }
+            $plan = @{ acts = @() }
+            if ($a.add) { [void](Ai-RunAct ([pscustomobject]@{ t = 'remember'; text = [string]$a.add }) $plan); Play-Chirp 'happy'; return @{ message = "기억할게요 🧠 · $($a.add)" } }
+            [void](Ai-RunAct ([pscustomobject]@{ t = 'forget'; text = [string]$a.del }) $plan); return @{ message = "잊었어요 · $($a.del)" }
+        }
+        'tidyundo' { return @{ message = (Undo-Tidy) } }
         { $_ -in @('calc', 'conv', 'date') } {
             if (Set-Clip $a.value) { return @{ message = "$($a.label) · 복사했어요" } }
             return @{ message = $a.label }
@@ -1585,6 +1607,7 @@ $onBubbleClick = {
     if ($u) {
         if ($u -match '^omoki:tab:(\w+)$') { Open-Notebook $Matches[1] }
         elseif ($u -eq 'omoki:focus') { Start-Focus 0 }
+        elseif ($u -eq 'omoki:ok') { Ai-Confirm $true }
         elseif ($u -notmatch '^omoki:') { try { Start-Process $u } catch { Write-Log "주소 열기 실패: $_" } }
     }
 }
@@ -1947,10 +1970,12 @@ function Sign-Out {
     $DS.rev = 0; $DS.busy = $false; $DS.seen = $null; $DS.dirty = @{}; Save-DS
 }
 
-function Send-Gas([string]$kind, [hashtable]$params, $ctx) {
+function Send-Gas([string]$kind, [hashtable]$params, $ctx, [string]$action = '') {
     $base = ([string]$Cfg.gasUrl).Trim()
     if (-not $base) { return $false }
-    $qx = 'action=' + $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget')) { $kind } else { 'sync' }) + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
+    if (-not $action) { $action = $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget', 'evedit', 'draft', 'mailget', 'brain', 'push')) { $kind } else { 'sync' }) }
+    $qx = 'action=' + $action + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
+    if ($action -eq 'sync') { $qx += '&box=pc' }
     if ($params) { foreach ($k in $params.Keys) { $qx += '&' + $k + '=' + [Uri]::EscapeDataString([string]$params[$k]) } }
     $sep = if ($base.Contains('?')) { '&' } else { '?' }
     $Bridge.nextId++
@@ -2048,6 +2073,8 @@ function Check-Bridge {
 
 function Handle-GasResult([string]$kind, $ctx, $r) {
     if ($kind -eq 'aiset') { if ($r.ok -and $ctx) { $Cfg.aiShared = [string]$ctx.h; Save-Settings }; return }
+    if ($kind -eq 'xup') { Body-Next $ctx $r; return }
+    if ($kind -in @('evedit', 'draft', 'mailget', 'brain', 'push')) { Ai-ActResult $kind $ctx $r; return }
     $err = $null
     if ($kind -eq 'punch') {
         if (-not $r.ok) { Play-Chirp 'oops'; Show-Bubble ("출근부에 연결하지 못했어요.`n" + [string]$r.error) 8; Start-Alert 30; return }
@@ -2128,9 +2155,11 @@ function Apply-Sync($d) {
     $mails = New-Object System.Collections.ArrayList
     foreach ($m in $d.mail.items) {
         if (-not $m) { continue }
-        [void]$mails.Add([pscustomobject]@{ id = [string]$m.id; subject = [string]$m.subject; from = (Get-MailName ([string]$m.from)); date = (Parse-Iso $m.date) })
+        [void]$mails.Add([pscustomobject]@{ id = [string]$m.id; subject = [string]$m.subject; from = (Get-MailName ([string]$m.from)); date = (Parse-Iso $m.date); snippet = [string]$m.snippet })
     }
     $S.mails = @($mails)
+    if ($null -ne $d.brain) { $nb = @($d.brain | ForEach-Object { [string]$_ }); if (($nb -join '|') -ne (@($Cfg.brain) -join '|')) { $Cfg.brain = $nb; Save-Settings } }
+    foreach ($it in @($d.inbox)) { if ($it) { Show-Inbox $it } }
     $S.lastSync = Get-Date; $S.syncError = $null
 
     $new = @()
@@ -2528,7 +2557,9 @@ function Invoke-Api([string]$path, $j) {
             $text = ([string]$j.text).Trim()
             if (-not $text) { return @{ ok = $false } }
             $kind = [string]$j.kind
-            if ($j.auto -and $kind -eq 'todo' -and -not (Get-QuickAction $text) -and (Ai-Wants $text)) {
+            $qa0 = Get-QuickAction $text
+            if ($qa0 -and $qa0.type -in @('ai', 'aiok', 'aino', 'brain', 'tidyundo')) { $r = Run-QuickAction $qa0 $true; return @{ ok = (-not $r.fail); message = [string]$r.message; ai = ($qa0.type -eq 'ai') } }
+            if ($j.auto -and $kind -eq 'todo' -and -not $qa0 -and (Ai-Wants $text)) {
                 if (Start-AiAsk $text) { return @{ ok = $true; message = '오목이가 Claude 에게 물어보는 중…'; ai = $true } }
             }
             if ($kind -notin @('todo','event','memo')) {
@@ -4046,7 +4077,7 @@ $qText.add_TextChanged({ Update-QPreview; $Q.idleAt = (Get-Date).AddSeconds(90);
 # ---------- Claude 연결: 규칙으로 못 알아들은 말을 Claude 가 오목이 명령으로 바꾸거나 직접 답해요 ----------
 # 키는 이 PC 의 이 사용자만 풀 수 있게(DPAPI) %APPDATA%\Omoki\ai.key 에만 저장해요
 $AiKeyFile = Join-Path $DataDir 'ai.key'
-$AI = @{ task = $null; client = $null; text = ''; at = $null; last = ''; hist = (New-Object System.Collections.ArrayList); histAt = [datetime]::MinValue; shareAt = [datetime]::MinValue }
+$AI = @{ task = $null; client = $null; text = ''; at = $null; last = ''; ask = ''; ctx = ''; follow = $null; pending = $null; pendingAt = [datetime]::MinValue; evMap = @{}; mailMap = @{}; hist = (New-Object System.Collections.ArrayList); histAt = [datetime]::MinValue; shareAt = [datetime]::MinValue }
 function Get-AiKey {
     try {
         if (Test-Path $AiKeyFile) {
@@ -4069,23 +4100,51 @@ function Ai-Wants([string]$t) {
     if (-not (Test-AiOn) -or $t.StartsWith('/') -or $t.StartsWith('=')) { return $false }
     return ($t -match '(\?|？|줘|줄래|주세요|주라|해봐|할까|하자|할래|알려|어때|어떡|뭐야|뭐지|뭘까|있어|없어|있나|나요|까요|어요|에요|세요|니|냐)\s*[.!~]*$' -or $t -match '^(왜|어떻게|무슨|뭐|언제|어디|누가|얼마)' -or $t.Length -ge 30)
 }
-function Ai-Context {
+function Ai-Context([hashtable]$fl) {
+    if (-not $fl) { $fl = @{} }
+    $q = [string]$AI.text
     $now = Get-Date; $ls = @()
-    $ls += ('- 지금: {0} ({1}) {2}' -f $now.ToString('yyyy-MM-dd'), $WeekKo[[int]$now.DayOfWeek], $now.ToString('HH:mm'))
+    $ls += ('- 기기: PC(윈도우) · 지금: {0} ({1}) {2}' -f $now.ToString('yyyy-MM-dd'), $WeekKo[[int]$now.DayOfWeek], $now.ToString('HH:mm'))
+    $br = @($Cfg.brain | Where-Object { $_ })
+    if ($br.Count) { $ls += '- 사용자가 기억해 달라고 한 것:'; foreach ($b in $br) { $ls += ('  · ' + [string]$b) } }
     $tds = @($Todos | Where-Object { -not $_.done } | Select-Object -First 25)
     if ($tds.Count) {
         $ls += '- 남은 할 일:'
-        foreach ($t in $tds) { $ls += ('  · ' + [string]$t.title + $(if ($t.due) { ' (마감 ' + ([string]$t.due).Substring(0, [Math]::Min(16, ([string]$t.due).Length)).Replace('T', ' ') + ')' } else { '' }) + $(if ($t.pri -or $t.important) { ' ★' } else { '' })) }
+        foreach ($t in $tds) { $ls += ('  · ' + [string]$t.title + $(if ($t.due) { ' (마감 ' + $(if ($t.hasTime) { $t.due.ToString('M/d HH:mm') } else { $t.due.ToString('M/d') }) + ')' } else { '' }) + $(if ($t.pri) { ' ★' } else { '' }) + $(if ($t.rep) { ' (반복)' } else { '' })) }
     } else { $ls += '- 남은 할 일: 없음' }
+    $AI.evMap = @{}; $AI.mailMap = @{}
     if (Test-GasReady) {
-        $evs = @($S.events | Where-Object { $_ -and $_.start -lt $now.Date.AddDays(2) -and $_.end -gt $now } | Select-Object -First 12)
-        if ($evs.Count) { $ls += '- 오늘·내일 일정:'; foreach ($e in $evs) { $ls += ('  · ' + $e.start.ToString('M/d HH:mm') + ' ' + [string]$e.title) } }
+        $wide = $fl.week -or $fl.brief -or $q -match '일정|회의|미팅|약속|캘린더|옮겨|미뤄|당겨|취소|주간|이번\s*주|다음\s*주|월요일|화요일|수요일|목요일|금요일|토요일|일요일'
+        $lim = if ($wide) { $now.Date.AddDays(8) } else { $now.Date.AddDays(2) }
+        $from = if ($fl.week) { $now.Date.AddDays(-7) } else { $now }
+        $evs = @($S.events | Where-Object { $_ -and $_.start -lt $lim -and $_.end -gt $from } | Select-Object -First 30)
+        if ($evs.Count) {
+            $ls += $(if ($wide) { '- 일정 (앞으로 1주):' } else { '- 오늘·내일 일정:' })
+            $i = 0
+            foreach ($e in $evs) { $i++; $AI.evMap["e$i"] = $e; $ls += ('  · [e{0}] {1} {2}{3}' -f $i, $(if ($e.allDay) { $e.start.ToString('M/d') + '(' + $WeekKo[[int]$e.start.DayOfWeek] + ') 종일' } else { $e.start.ToString('M/d') + '(' + $WeekKo[[int]$e.start.DayOfWeek] + ') ' + $e.start.ToString('HH:mm') + '~' + $e.end.ToString('HH:mm') }), [string]$e.title, $(if ($e.location) { ' @' + $e.location } else { '' })) }
+        } else { $ls += '- 가까운 일정: 없음' }
         if ($S.unread -gt 0) { $ls += ('- 안 읽은 메일 {0}통' -f $S.unread) }
+        if ($fl.mail -or $fl.brief -or $q -match '메일|편지|답장|회신|받은\s*편지') {
+            $i = 0
+            foreach ($m in @($S.mails | Select-Object -First 10)) { $i++; $AI.mailMap["m$i"] = $m; $ls += ('  · [m{0}] {1} — {2} ({3}) : {4}' -f $i, [string]$m.subject, [string]$m.from, $(if ($m.date) { $m.date.ToString('M/d HH:mm') } else { '' }), [string]$m.snippet) }
+        }
     } else { $ls += '- 캘린더·메일: 연결 안 됨' }
     $wl = ''; try { $wl = Get-WeatherLine $false } catch { }; if ($wl) { $ls += ('- 날씨: ' + $wl) }
-    if ($AI.text -match '메모') {
+    if ($fl.done -or $fl.week -or $q -match '오늘\s*한\s*일|일지|회고|끝낸|뭐\s*했') {
+        $since = if ($fl.week) { $now.Date.AddDays(-7) } else { $now.Date }
+        $js = @($Journal | Where-Object { $_.at -ge $since } | Select-Object -First 80)
+        $ls += $(if ($fl.week) { '- 지난 7일 기록 (끝낸 일·지난 일정·집중·메모):' } else { '- 오늘 기록 (끝낸 일·지난 일정·집중·메모):' })
+        if ($js.Count) { foreach ($x in ($js | Sort-Object at)) { $ls += ('  · {0} [{1}] {2}{3}' -f $x.at.ToString('M/d HH:mm'), $(switch ([string]$x.type) { 'done' { '끝냄' } 'event' { '일정' } 'focus' { '집중' } 'memo' { '메모' } default { [string]$x.type } }), [string]$x.text, $(if ($x.type -eq 'focus' -and $x.n) { " ($($x.n)분)" } else { '' })) } } else { $ls += '  · (기록 없음)' }
+    }
+    if ($fl.memo -or $q -match '메모') {
         $ms = @($Memos | Select-Object -First 12)
-        if ($ms.Count) { $ls += '- 최근 메모:'; foreach ($m in $ms) { $t0 = ([string]$m.text) -replace '\s+', ' '; $ls += ('  · ' + $t0.Substring(0, [Math]::Min(120, $t0.Length))) } }
+        if ($ms.Count) { $ls += '- 최근 메모:'; foreach ($m in $ms) { $t0 = ([string]$m.text) -replace '\s+', ' '; $ls += ('  · ' + $t0.Substring(0, [Math]::Min(160, $t0.Length))) } }
+    }
+    if ($fl.clip -or $q -match '복사|클립보드|붙여\s*넣은') {
+        $ct = ''; try { $ct = [System.Windows.Forms.Clipboard]::GetText() } catch { }
+        if ($fl.cliptext) { $ct = [string]$fl.cliptext }
+        $ct = ([string]$ct).Trim()
+        if ($ct) { $ls += "- 복사한 글 (클립보드):`n<<<`n" + $ct.Substring(0, [Math]::Min(3000, $ct.Length)) + "`n>>>" } else { $ls += '- 복사한 글: (클립보드가 비어 있음)' }
     }
     return ($ls -join "`n")
 }
@@ -4099,7 +4158,8 @@ function Share-AiKey([bool]$force = $false) {
     $AI.shareAt = Get-Date
     [void](Send-Gas 'aiset' @{ d = (To-B64Url (@{ k = $k } | ConvertTo-Json -Compress)) } @{ h = $h })
 }
-function Start-AiAsk([string]$text) {
+function Start-AiAsk([string]$text, [hashtable]$opt) {
+    if (-not $opt) { $opt = @{} }
     if ($AI.task) { Show-Bubble '앞의 질문을 아직 생각하고 있어요…' 3; return $true }
     $today = (Get-Date).ToString('yyyy-MM-dd')
     if ($Cfg.aiDay -ne $today) { $Cfg.aiDay = $today; $Cfg.aiCount = 0 }
@@ -4109,18 +4169,25 @@ function Start-AiAsk([string]$text) {
     try {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Add-Type -AssemblyName System.Net.Http
-        if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(30) }
+        if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(45) }
         if (((Get-Date) - $AI.histAt).TotalMinutes -gt 60) { $AI.hist.Clear() }
         $AI.text = $text
-        $msgs = @($AI.hist | ForEach-Object { @{ role = $_.role; content = $_.content } }) + @(@{ role = 'user'; content = $text })
-        $body = @{ model = [string]$ax.ai.model; max_tokens = 700; system = ([string]$ax.ai.system + "`n`n지금 상황:`n" + (Ai-Context))
+        $AI.follow = $opt.follow
+        $ask = if ($opt.prompt) { [string]$opt.prompt } else { $text }
+        $AI.ask = $ask
+        $msgs = @($AI.hist | ForEach-Object { @{ role = $_.role; content = $_.content } })
+        if ($opt.follow) { $msgs += @(@{ role = 'user'; content = [string]$opt.follow.q }, @{ role = 'assistant'; content = [string]$opt.follow.a }, @{ role = 'user'; content = $ask }) }
+        else { $msgs += @(@{ role = 'user'; content = $ask }) }
+        $ctx = $(if ($opt.follow -and $opt.follow.ctx) { [string]$opt.follow.ctx } else { Ai-Context $opt.flags })
+        $AI.ctx = $ctx
+        $body = @{ model = [string]$ax.ai.model; max_tokens = $(if ($opt.big) { 1500 } else { 900 }); system = ([string]$ax.ai.system + "`n`n지금 상황:`n" + $ctx)
                    messages = @($msgs) } | ConvertTo-Json -Depth 6 -Compress
         $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, 'https://api.anthropic.com/v1/messages')
         [void]$req.Headers.Add('x-api-key', $key); [void]$req.Headers.Add('anthropic-version', '2023-06-01')
         $req.Content = New-Object System.Net.Http.StringContent($body, [System.Text.Encoding]::UTF8, 'application/json')
-        $AI.task = $AI.client.SendAsync($req); $AI.text = $text; $AI.at = Get-Date
+        $AI.task = $AI.client.SendAsync($req); $AI.at = Get-Date
         $Cfg.aiCount = [int]$Cfg.aiCount + 1; Save-Settings
-        Wake-Up; Show-Bubble '오목이가 생각 중… 🤔' 30
+        Wake-Up; Show-Bubble $(if ($opt.wait) { [string]$opt.wait } else { '오목이가 생각 중… 🤔' }) 45
         return $true
     } catch { Write-Log "Claude 요청 실패: $_"; $AI.task = $null; return $false }
 }
@@ -4131,7 +4198,7 @@ function Get-AiJson([string]$t) {
 }
 function Tick-Ai {
     $tk = $AI.task; if (-not $tk) { return }
-    if (-not $tk.IsCompleted) { if (((Get-Date) - $AI.at).TotalSeconds -gt 35) { $AI.task = $null; Show-Bubble 'Claude 가 대답이 없어요. 잠시 뒤 다시 해 주세요.' 5 }; return }
+    if (-not $tk.IsCompleted) { if (((Get-Date) - $AI.at).TotalSeconds -gt 50) { $AI.task = $null; Show-Bubble 'Claude 가 대답이 없어요. 잠시 뒤 다시 해 주세요.' 5 }; return }
     $AI.task = $null
     $code = 0; $raw = ''
     try { $resp = $tk.Result; $code = [int]$resp.StatusCode; $raw = $resp.Content.ReadAsStringAsync().Result } catch { Write-Log "Claude 응답 오류: $_"; Play-Chirp 'oops'; Show-Bubble '인터넷 연결을 확인해 주세요.' 5; return }
@@ -4141,40 +4208,292 @@ function Tick-Ai {
         Write-Log "Claude HTTP $code $($raw.Substring(0, [Math]::Min(300, $raw.Length)))"; Play-Chirp 'oops'; Show-Bubble $msg 7; return
     }
     $txt = ''; try { $o = $raw | ConvertFrom-Json; $txt = (@($o.content | Where-Object { $_.type -eq 'text' }) | ForEach-Object { $_.text }) -join '' } catch { }
+    $j = Get-AiJson $txt
+    # 메일 본문이 필요하면 한 번 더 (가져와서 다시 물어봐요)
+    if ($j -and $j.need -and -not $AI.follow) {
+        $nd = [string]$j.need
+        if ($nd -match '^mail:(m\d+)$' -and $AI.mailMap[$Matches[1]]) {
+            $m = $AI.mailMap[$Matches[1]]
+            Show-Bubble ("메일을 읽어 볼게요… 📩`n· " + $m.subject) 30
+            [void](Send-GasBody 'mailget' @{ id = $m.id } @{ q = $AI.ask; a = $txt.Trim(); ctx = $AI.ctx; text = $AI.text })
+            return
+        }
+    }
     if ($txt) {
-        [void]$AI.hist.Add(@{ role = 'user'; content = $AI.text }); [void]$AI.hist.Add(@{ role = 'assistant'; content = $txt.Trim() })
+        $q0 = if ($AI.follow) { [string]$AI.follow.q } else { [string]$AI.ask }
+        [void]$AI.hist.Add(@{ role = 'user'; content = $q0 }); [void]$AI.hist.Add(@{ role = 'assistant'; content = $txt.Trim() })
         while ($AI.hist.Count -gt 16) { $AI.hist.RemoveAt(0) }
         $AI.histAt = Get-Date
     }
-    $j = Get-AiJson $txt
-    if (-not $j) { Wake-Up; Show-Bubble $(if ($txt) { $txt.Trim() } else { '음… 잘 모르겠어요.' }) 12; return }
-    $cmds = @($j.commands | Where-Object { $_ } | Select-Object -First 6)
-    $outs = @(); $fail = 0
-    if ($cmds.Count) {
-        Ast-Snap ('Claude: ' + $AI.text)
-        foreach ($c in $cmds) {
-            $c = [string]$c; $a = $null
-            try { $a = Get-QuickAction $c } catch { }
-            if (-not $a) { $fail++; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
-            try { $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }; if ($r.fail) { $fail++ } } catch { $fail++; Write-Log "Claude 명령 실행 오류: $c $_" }
-            $outs += $c
-        }
+    $AI.follow = $null
+    if (-not $j) { Wake-Up; Ai-Say $(if ($txt) { $txt.Trim() } else { '음… 잘 모르겠어요.' }) $false; return }
+    $plan = @{ text = $AI.text; cmds = @($j.commands | Where-Object { $_ } | ForEach-Object { [string]$_ } | Select-Object -First 8); acts = @($j.acts | Where-Object { $_ } | Select-Object -First 8); reply = ([string]$j.reply).Trim(); evMap = $AI.evMap; mailMap = $AI.mailMap }
+    $risky = @($plan.acts | Where-Object { [string]$_.t -in @('event_edit', 'event_del', 'tidy_downloads') })
+    if ($risky.Count) {
+        $AI.pending = $plan; $AI.pendingAt = Get-Date
+        $sum = @($risky | ForEach-Object { '· ' + (Ai-ActLabel $_ $plan) }) -join "`n"
+        Play-Chirp 'alert'; Wake-Up
+        Ai-Say ($plan.reply + "`n" + $sum + "`n👉 이대로 할까요? 말풍선을 누르거나 '응'이라고 해 주세요.") $false 'omoki:ok' 60
+        return
     }
-    $AI.last = $AI.text
-    $reply = [string]$j.reply
-    if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
-    if ($cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
-    Play-Chirp $(if ($fail) { 'oops' } else { 'happy' }); Wake-Up
-    $reply = $reply.Trim(); $url = $null
-    # 긴 답은 대화 기록 파일에 남기고, 말풍선을 누르면 전체를 열어 봐요
+    Ai-RunPlan $plan
+}
+# 답을 말풍선으로 (긴 답은 대화 기록 파일에 남기고, 말풍선을 누르면 전체 보기)
+function Ai-Say([string]$reply, [bool]$acted, [string]$url = $null, [int]$secs = 0) {
+    $reply = $reply.Trim(); if (-not $reply) { $reply = '했어요!' }
     try {
         $logF = Join-Path $DataDir 'claude_chat.txt'
         $line = "[$((Get-Date).ToString('yyyy-MM-dd HH:mm'))] 나: $($AI.text)`r`n오목이: $($reply -replace "`n", "`r`n")`r`n`r`n"
         [System.IO.File]::AppendAllText($logF, $line, (New-Object System.Text.UTF8Encoding($true)))
-        if ($reply.Length -gt 200) { $url = $logF; $reply = $reply.Substring(0, 190).TrimEnd() + "…`n(눌러서 전체 보기)" }
+        if ($reply.Length -gt 220 -and -not $url) { $url = $logF; $reply = $reply.Substring(0, 200).TrimEnd() + "…`n(눌러서 전체 보기)" }
     } catch { }
-    Show-Bubble $reply $(if ($cmds.Count) { 8 } elseif ($url) { 25 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) }) $url
+    if (-not $secs) { $secs = $(if ($acted) { 9 } elseif ($url) { 25 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) }) }
+    Show-Bubble $reply $secs $url
     Start-Alert 30
+}
+function Ai-ActLabel($a, $plan) {
+    $e = if ($a.e) { $plan.evMap[[string]$a.e] } else { $null }
+    $en = if ($e) { "$($e.start.ToString('M/d HH:mm')) $($e.title)" } else { '일정' }
+    switch ([string]$a.t) {
+        'event_edit' { return "일정 바꾸기: $en" + $(if ($a.start) { " → $($a.start)" } else { '' }) + $(if ($a.title) { " (제목: $($a.title))" } else { '' }) }
+        'event_del' { return "일정 지우기: $en" }
+        'tidy_downloads' { return '다운로드 폴더 정리 (종류별 폴더로 옮기기)' }
+    }
+    return [string]$a.t
+}
+# 예/아니오 대답
+function Ai-YesNo([string]$t) {
+    $t = ($t.Trim() -replace '[.!~ㅎㅋ]+$', '').Trim()
+    if ($t -match '^(응|어|네|넵|예|ㅇㅇ|ㅇㅋ|오케이|ok|좋아|좋아요|그래|그래요|해|해줘|해 줘|해주세요|실행|진행|진행해|고고|ㄱㄱ|콜|맞아|부탁해)$') { return 1 }
+    if ($t -match '^(아니|아니요|아뇨|ㄴㄴ|노|싫어|취소|취소해|하지마|하지 마|됐어|그만|안 해|안해)$') { return -1 }
+    return 0
+}
+function Ai-Confirm([bool]$yes) {
+    $p = $AI.pending; $AI.pending = $null
+    if (-not $p -or ((Get-Date) - $AI.pendingAt).TotalMinutes -gt 10) { Show-Bubble '실행할 제안이 없어요. (10분이 지나면 사라져요)' 4; return @{ message = '실행할 제안이 없어요'; fail = $true } }
+    if (-not $yes) { Play-Chirp 'happy'; Show-Bubble '알겠어요, 하지 않을게요.' 3; return @{ message = '취소했어요'; hide = $true } }
+    $p.reply = ''
+    Ai-RunPlan $p
+    return @{ message = '실행했어요'; hide = $true }
+}
+function Ai-RunPlan($plan) {
+    $fail = 0; $notes = @()
+    if ($plan.cmds.Count) {
+        Ast-Snap ('Claude: ' + $plan.text)
+        foreach ($c in $plan.cmds) {
+            $a = $null
+            try { $a = Get-QuickAction $c } catch { }
+            if (-not $a -or $a.type -in @('none', 'ai', 'aiok', 'aino')) { $fail++; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
+            try { $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }; if ($r.fail) { $fail++ } } catch { $fail++; Write-Log "Claude 명령 실행 오류: $c $_" }
+        }
+    }
+    $url = $null
+    foreach ($a in $plan.acts) {
+        try { $r = Ai-RunAct $a $plan; if ($r.fail) { $fail++ }; if ($r.note) { $notes += [string]$r.note }; if ($r.url) { $url = [string]$r.url } } catch { $fail++; Write-Log "Claude 동작 오류: $($a.t) $_" }
+    }
+    $reply = [string]$plan.reply
+    if ($notes.Count) { $reply = ($reply + "`n" + ($notes -join "`n")).Trim() }
+    if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
+    if ($plan.cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
+    Play-Chirp $(if ($fail) { 'oops' } else { 'happy' }); Wake-Up
+    if ($reply.Trim()) { Ai-Say $reply ($plan.cmds.Count -gt 0 -or $plan.acts.Count -gt 0) $url }
+}
+function To-UtcIso([string]$sx) {
+    $sx = $sx.Trim(); if (-not $sx) { return '' }
+    $d = [datetime]::MinValue
+    foreach ($f in @('yyyy-MM-dd HH:mm', 'yyyy-MM-ddTHH:mm', 'yyyy-MM-ddTHH:mm:ss', 'yyyy-MM-dd HH:mm:ss', 'yyyy-MM-dd')) {
+        if ([datetime]::TryParseExact($sx, $f, $Inv, [Globalization.DateTimeStyles]::AssumeLocal, [ref]$d)) { return $d.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }
+    }
+    if ([datetime]::TryParse($sx, $Inv, [Globalization.DateTimeStyles]::AssumeLocal, [ref]$d)) { return $d.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") }
+    return ''
+}
+# Claude 가 시킨 동작 하나 실행
+function Ai-RunAct($a, $plan) {
+    $t = [string]$a.t
+    switch ($t) {
+        { $_ -in @('event_edit', 'event_del') } {
+            $e = $plan.evMap[[string]$a.e]
+            if (-not $e) { return @{ fail = $true; note = '· 고칠 일정을 찾지 못했어요' } }
+            $b = @{ id = $e.id }
+            if ($t -eq 'event_del') { $b.del = 1 }
+            else {
+                if ($a.title) { $b.title = [string]$a.title }
+                if ($a.start) { $st = To-UtcIso ([string]$a.start); if (-not $st) { return @{ fail = $true; note = '· 시간을 알아듣지 못했어요' } }; $b.start = $st }
+                if ($a.end) { $b.end = To-UtcIso ([string]$a.end) }
+                if ($a.location) { $b.location = [string]$a.location }
+            }
+            [void](Send-GasBody 'evedit' $b @{ title = $e.title; del = ($t -eq 'event_del') })
+            return @{ note = $(if ($t -eq 'event_del') { "· 캘린더에서 '$($e.title)' 지우는 중…" } else { "· 캘린더 '$($e.title)' 바꾸는 중…" }) }
+        }
+        'mail_draft' {
+            $b = @{ body = [string]$a.body }
+            if ($a.m) { $m = $plan.mailMap[[string]$a.m]; if (-not $m) { return @{ fail = $true; note = '· 답장할 메일을 찾지 못했어요' } }; $b.id = $m.id }
+            else { $b.to = [string]$a.to; $b.subject = [string]$a.subject }
+            if (-not $b.body.Trim()) { return @{ fail = $true } }
+            [void](Send-GasBody 'draft' $b @{})
+            return @{ note = '· 지메일 임시보관함에 초안 만드는 중… (보내기는 직접 해 주세요)' }
+        }
+        'remember' {
+            $x = ([string]$a.text).Trim(); if (-not $x) { return @{ fail = $true } }
+            $Cfg.brain = @(@($Cfg.brain | Where-Object { $_ -and $_ -ne $x }) + $x | Select-Object -Last 60); Save-Settings
+            if (Test-GasReady) { [void](Send-GasBody 'brain' @{ add = $x } @{}) }
+            return @{ }
+        }
+        'forget' {
+            $x = ([string]$a.text).Trim(); if (-not $x) { return @{ fail = $true } }
+            $k = $x -replace '\s+', ''
+            $Cfg.brain = @($Cfg.brain | Where-Object { $_ -and -not ((([string]$_) -replace '\s+', '').Contains($k)) }); Save-Settings
+            if (Test-GasReady) { [void](Send-GasBody 'brain' @{ del = $x } @{}) }
+            return @{ }
+        }
+        'clip' {
+            $x = [string]$a.text; if (-not $x.Trim()) { return @{ fail = $true } }
+            if (Set-Clip $x) { return @{ note = '· 결과를 복사해 뒀어요 (Ctrl+V 로 붙여넣기)' } }
+            return @{ fail = $true; note = '· 클립보드를 쓸 수 없어요' }
+        }
+        'to_phone' {
+            $x = [string]$a.text; $u = [string]$a.url
+            if (-not $x.Trim() -and -not $u.Trim()) { return @{ fail = $true } }
+            if (-not (Test-GasReady)) { return @{ fail = $true; note = '· 구글 연결이 필요해요' } }
+            if (-not (Send-DsClip (($x + "`n" + $u).Trim()))) { return @{ fail = $true } }
+            return @{ note = '· 휴대폰으로 보냈어요 📱 (휴대폰 오목이가 받으면 복사돼요)' }
+        }
+        'open_file' {
+            $f = Find-RecentFile ([string]$a.q) ([string]$a.ext) ([int]$a.days)
+            if (-not $f) { return @{ fail = $true; note = "· '$($a.q)' 파일을 찾지 못했어요 (다운로드·바탕화면·문서 폴더)" } }
+            try { Start-Process -FilePath $f.FullName } catch { return @{ fail = $true; note = '· 파일을 열지 못했어요' } }
+            return @{ note = "· 열었어요: $($f.Name)" }
+        }
+        'find_files' {
+            $fs = @(Find-RecentFile ([string]$a.q) ([string]$a.ext) ([int]$a.days) $true)
+            if (-not $fs.Count) { return @{ note = '· 찾는 파일이 없어요' } }
+            return @{ note = ('· 찾은 파일:' + "`n" + (@($fs | Select-Object -First 6 | ForEach-Object { '  ' + $_.Name + ' (' + $_.LastWriteTime.ToString('M/d HH:mm') + ')' }) -join "`n")); url = $fs[0].DirectoryName }
+        }
+        'tidy_downloads' { return @{ note = ('· ' + (Tidy-Downloads)) } }
+    }
+    return @{ fail = $true }
+}
+# 큰 내용은 조각으로 나눠 보내요 (GET 주소 길이 제한)
+function Send-GasBody([string]$kind, [hashtable]$obj, $ctx) {
+    $body = To-B64Url ($obj | ConvertTo-Json -Compress -Depth 5)
+    if ($body.Length -le $script:DsPart) { return (Send-Gas $kind @{ d = $body } $ctx) }
+    $n = [int][Math]::Ceiling($body.Length / $script:DsPart)
+    $st = @{ kind = $kind; ctx = $ctx; k = [guid]::NewGuid().ToString('N').Substring(0, 12); n = $n; body = $body; i = 0 }
+    return (Send-Gas 'xup' @{ k = $st.k; i = 0; n = $n; a = $kind; d = $body.Substring(0, $script:DsPart) } $st 'up')
+}
+function Body-Next($st, $r) {
+    if ($r.ok -and $null -ne $r.data.part -and ($st.i + 1) -lt $st.n) {
+        $st.i++; $o = $st.i * $script:DsPart
+        [void](Send-Gas 'xup' @{ k = $st.k; i = $st.i; n = $st.n; a = $st.kind; d = $st.body.Substring($o, [Math]::Min($script:DsPart, $st.body.Length - $o)) } $st 'up')
+        return
+    }
+    Handle-GasResult $st.kind $st.ctx $r
+}
+function Ai-ActResult([string]$kind, $ctx, $r) {
+    if (-not $r.ok) {
+        if ($kind -eq 'brain') { Write-Log "기억 저장 실패: $($r.error)"; return }
+        if ($kind -eq 'mailget') { $AI.follow = $null }
+        Play-Chirp 'oops'; Show-Bubble ("하지 못했어요.`n" + [string]$r.error) 7; return
+    }
+    $d = $r.data
+    switch ($kind) {
+        'evedit' { Play-Chirp 'done'; Show-Bubble $(if ($d.del) { "캘린더에서 지웠어요 🗑`n· $($d.title)" } else { "캘린더를 바꿨어요 📅`n· $($d.title)" + $(if ($d.start) { ' (' + (Parse-Iso $d.start).ToString('M/d HH:mm') + ')' } else { '' }) }) 6 'https://calendar.google.com/'; $S.nextSync = Get-Date }
+        'draft' { Play-Chirp 'done'; Show-Bubble ("답장 초안을 지메일 임시보관함에 넣었어요 ✉`n" + $(if ($d.subject) { "· $($d.subject)`n" } else { '' }) + '(눌러서 열고 확인 뒤 보내 주세요)') 12 'https://mail.google.com/mail/#drafts' }
+        'brain' { if ($null -ne $d.brain) { $Cfg.brain = @($d.brain | ForEach-Object { [string]$_ }); Save-Settings } }
+        'push' { Play-Chirp 'done'; Show-Bubble '휴대폰으로 보냈어요 📱 (휴대폰 오목이가 동기화할 때 알려 줘요)' 5 }
+        'mailget' {
+            $ls = @("[메일 원문] 제목: $($d.subject)")
+            foreach ($m in @($d.msgs)) { $ls += "--- 보낸 사람: $($m.from) · $((Parse-Iso $m.date).ToString('M/d HH:mm'))`n$($m.body)" }
+            $ls += '위 메일 내용을 바탕으로 처음 요청에 답해 줘. need 는 다시 쓰지 마.'
+            $AI.text = [string]$ctx.text
+            [void](Start-AiAsk ([string]$ctx.text) @{ prompt = ($ls -join "`n"); follow = @{ q = $ctx.q; a = $ctx.a; ctx = $ctx.ctx }; big = $true; wait = '메일을 읽고 있어요… 📖' })
+        }
+    }
+}
+# 휴대폰에서 보낸 것 받기
+function Show-Inbox($it) {
+    $x = [string]$it.text; $u = [string]$it.url
+    if ($u -and $u -notmatch '^https?://') { $u = '' }
+    Wake-Up; Play-Chirp 'alert'
+    Show-Bubble ("휴대폰에서 보냈어요 📱`n" + $(if ($x) { $x } else { $u }) + $(if ($u) { "`n(눌러서 열기)" } elseif ($x) { "`n(복사해 뒀어요)" } else { '' })) 0 $(if ($u) { $u } else { $null })
+    if ($x -and -not $u) { [void](Set-Clip $x) }
+    Start-Alert 60
+}
+# 최근 파일 찾기 (다운로드·바탕화면·문서)
+function Find-RecentFile([string]$q, [string]$ext, [int]$days, [bool]$all = $false) {
+    $roots = @([Environment]::GetFolderPath('UserProfile') + '\Downloads', [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments')) | Where-Object { $_ -and (Test-Path $_) }
+    $since = if ($days -gt 0) { (Get-Date).AddDays(-$days) } else { (Get-Date).AddDays(-60) }
+    $ext = $ext.Trim().TrimStart('.').ToLower()
+    $words = @(($q -split '\s+') | Where-Object { $_ -and $_ -notin @('파일', '최근', '어제', '오늘', '받은', '거') })
+    $hits = New-Object System.Collections.ArrayList
+    foreach ($r in $roots) {
+        try {
+            foreach ($f in (Get-ChildItem -LiteralPath $r -File -Recurse -Depth 2 -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $since })) {
+                if ($f.Extension -in @('.tmp', '.crdownload', '.part', '.ini', '.lnk')) { continue }
+                if ($ext -and $f.Extension.TrimStart('.').ToLower() -ne $ext -and -not ($ext -eq 'excel' -and $f.Extension -match '^\.xls') -and -not ($ext -in @('word', 'doc') -and $f.Extension -match '^\.doc') -and -not ($ext -in @('ppt', 'pptx', 'ppt') -and $f.Extension -match '^\.ppt')) { continue }
+                $ok = $true; foreach ($w in $words) { if ($f.Name.IndexOf($w, [StringComparison]::OrdinalIgnoreCase) -lt 0) { $ok = $false; break } }
+                if ($ok) { [void]$hits.Add($f) }
+            }
+        } catch { }
+    }
+    $s = @($hits | Sort-Object LastWriteTime -Descending)
+    if ($all) { return $s }
+    if ($s.Count) { return $s[0] }
+    return $null
+}
+# 다운로드 폴더 정리: 받은 지 하루 넘은 파일을 종류별 폴더로 옮겨요 (지우지 않아요)
+function Tidy-Downloads {
+    $dl = [Environment]::GetFolderPath('UserProfile') + '\Downloads'
+    if (-not (Test-Path $dl)) { return '다운로드 폴더를 찾지 못했어요' }
+    $map = [ordered]@{ '문서' = '\.(pdf|docx?|hwpx?|xlsx?|xlsm|csv|pptx?|txt|md|rtf)$'; '사진' = '\.(jpe?g|png|gif|bmp|webp|heic|svg)$'; '압축파일' = '\.(zip|7z|rar|alz|egg|tar|gz)$'; '설치파일' = '\.(exe|msi|msix|appx|dmg|apk)$'; '영상·음악' = '\.(mp4|mov|avi|mkv|mp3|wav|m4a|flac)$' }
+    $moved = 0; $log = @()
+    foreach ($f in @(Get-ChildItem -LiteralPath $dl -File -ErrorAction SilentlyContinue)) {
+        if ($f.Extension -in @('.tmp', '.crdownload', '.part', '.ini') -or $f.LastWriteTime -gt (Get-Date).AddDays(-1)) { continue }
+        $grp = '기타'; foreach ($k in $map.Keys) { if ($f.Name -match $map[$k]) { $grp = $k; break } }
+        $dir = Join-Path $dl $grp
+        try {
+            if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+            $dest = Join-Path $dir $f.Name; $n = 2
+            while (Test-Path -LiteralPath $dest) { $dest = Join-Path $dir ($f.BaseName + " ($n)" + $f.Extension); $n++ }
+            Move-Item -LiteralPath $f.FullName -Destination $dest -ErrorAction Stop
+            $moved++; $log += ($dest + "`t" + $f.FullName)
+        } catch { }
+    }
+    if ($log.Count) { try { [System.IO.File]::WriteAllLines((Join-Path $DataDir 'tidy_last.txt'), $log, (New-Object System.Text.UTF8Encoding($true))) } catch { } }
+    if (-not $moved) { return '옮길 파일이 없었어요 (오늘 받은 파일은 그대로 둬요)' }
+    return "다운로드 폴더 파일 $moved개를 종류별 폴더(문서·사진·압축파일·설치파일…)로 옮겼어요. 되돌리려면 '/정리 되돌리기'"
+}
+function Undo-Tidy {
+    $lf = Join-Path $DataDir 'tidy_last.txt'
+    if (-not (Test-Path $lf)) { return '되돌릴 정리 기록이 없어요' }
+    $n = 0
+    foreach ($l in [System.IO.File]::ReadAllLines($lf)) { $p = $l.Split("`t"); if ($p.Count -eq 2 -and (Test-Path -LiteralPath $p[0]) -and -not (Test-Path -LiteralPath $p[1])) { try { Move-Item -LiteralPath $p[0] -Destination $p[1] -ErrorAction Stop; $n++ } catch { } } }
+    Remove-Item $lf -Force -ErrorAction SilentlyContinue
+    return "파일 $n개를 원래 자리로 돌려놨어요"
+}
+# Claude 에게 맡기는 / 명령 (브리핑·일지·회고·복사한 글)
+function Ai-Preset([string]$t) {
+    $m = [regex]::Match($t.Trim(), '^/\s*(브리핑|일지\s*정리|주간\s*회고|정리\s*되돌리기|정리|할\s*일\s*뽑기|다듬기|존댓말|영어로|요약|기억\s*목록|기억|잊어|다운로드\s*정리)\s*(.*)$', 'Singleline')
+    if (-not $m.Success) { return $null }
+    $k = $m.Groups[1].Value -replace '\s+', ''; $arg = $m.Groups[2].Value.Trim()
+    $fl = @{}; $pr = ''; $lb = $k
+    switch ($k) {
+        '브리핑' { $fl.brief = $true; $pr = '오늘 브리핑해 줘. 오늘 남은 일정, 답이 필요해 보이는 메일, 할 일 우선순위(무엇부터 할지), 날씨·준비물을 짧게 묶어서. 명령은 실행하지 마.' }
+        '일지정리' { $fl.done = $true; $fl.memo = $true; $pr = '오늘 기록과 남은 할 일로 업무일지 초안을 써 줘. 형식: [오늘 한 일] / [진행 중] / [내일 할 일], 각 줄은 · 로 짧게. 완성된 일지는 acts 의 clip 으로 클립보드에 넣고, reply 에는 요약 한두 줄만.' }
+        '주간회고' { $fl.week = $true; $pr = '지난 7일 기록으로 주간 회고를 써 줘. [잘한 것] / [밀린 것] / [다음 주에 할 것] 으로 짧게. 완성본은 acts 의 clip 으로 클립보드에 넣고, reply 에는 핵심 세 줄만.' }
+        { $_ -in @('정리', '할일뽑기') } { $fl.clip = $true; $pr = "'복사한 글'에서 해야 할 일과 일정(날짜·시간이 있는 약속)을 뽑아 오목이 명령(commands)으로 등록해 줘. 날짜가 없으면 할 일, 시간이 있으면 일정으로. reply 에는 무엇을 넣었는지 목록으로." }
+        '다듬기' { $fl.clip = $true; $pr = "'복사한 글'을 뜻은 그대로 두고 자연스럽고 깔끔한 업무용 문장으로 다듬어 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 무엇을 고쳤는지 한 줄만." }
+        '존댓말' { $fl.clip = $true; $pr = "'복사한 글'을 정중한 존댓말(업무 메일·메신저 말투)로 바꿔 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 는 한 줄만." }
+        '영어로' { $fl.clip = $true; $pr = "'복사한 글'을 자연스러운 업무용 영어로 번역해 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 번역문을 그대로 보여 줘." }
+        '요약' { $fl.clip = $true; $pr = "'복사한 글'을 핵심만 3~5줄로 요약해 줘 (· 로 시작). 요약은 acts 의 clip 으로도 넣어 줘." }
+        '기억' { if (-not $arg) { return @{ type = 'none'; label = '예) /기억 주간보고는 금요일 5시까지' } }; return @{ type = 'brain'; label = "기억하기 · $arg"; add = $arg } }
+        '잊어' { if (-not $arg) { return @{ type = 'none'; label = '예) /잊어 주간보고' } }; return @{ type = 'brain'; label = "잊기 · $arg"; del = $arg } }
+        '기억목록' { return @{ type = 'brain'; label = '기억해 둔 것 보기'; list = $true } }
+        '정리되돌리기' { return @{ type = 'tidyundo'; label = '다운로드 정리 되돌리기' } }
+        '다운로드정리' { return @{ type = 'ai'; label = '✨ 다운로드 폴더 정리'; prompt = '다운로드 폴더를 정리해 줘 (acts: tidy_downloads).'; flags = @{} } }
+    }
+    if ($arg -and $fl.clip) { $fl.cliptext = $arg }
+    return @{ type = 'ai'; label = "✨ Claude · /$($m.Groups[1].Value)"; prompt = $pr; flags = $fl; big = ($k -in @('일지정리', '주간회고', '브리핑', '정리', '할일뽑기')) }
 }
 
 function Submit-Quick {

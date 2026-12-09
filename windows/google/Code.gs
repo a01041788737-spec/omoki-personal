@@ -87,7 +87,11 @@ function handle_(p) {
   // Claude API 키를 내 기기끼리 나눠 쓰기 (내 구글 계정의 사용자 속성에만 저장)
   if (p.action === 'aiset') { const b = typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d); const k = String((b && b.k) || '').trim().slice(0, 300); if (k) US_().setProperty('AIKEY', k); else US_().deleteProperty('AIKEY'); return { ok: true }; }
   if (p.action === 'aiget') return { ok: true, k: String(US_().getProperty('AIKEY') || '') };
-  const r = sync_(); r.user = me_(); r.id = id; r.name = u.name || ''; return r;
+  if (BODY_ACTS.indexOf(String(p.action)) >= 0) return bodyAct_(String(p.action), typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d));
+  const r = sync_(); r.user = me_(); r.id = id; r.name = u.name || '';
+  r.brain = brainList_();
+  if (p.box) r.inbox = popBox_(String(p.box));
+  return r;
 }
 
 // ---------------- 로그인 (오목이 로그인 창에서 열림) ----------------
@@ -274,7 +278,8 @@ function sync_() {
   const threads = GmailApp.search('is:unread in:inbox', 0, MAIL_ITEMS);
   const items = threads.map(function (t) {
     const msgs = t.getMessages(); const last = msgs[msgs.length - 1];
-    return { id: t.getId(), subject: t.getFirstMessageSubject() || '(제목 없음)', from: last.getFrom(), date: t.getLastMessageDate().toISOString() };
+    let snip = ''; try { snip = String(last.getPlainBody() || '').replace(/\s+/g, ' ').trim().slice(0, 160); } catch (e) { }
+    return { id: t.getId(), subject: t.getFirstMessageSubject() || '(제목 없음)', from: last.getFrom(), date: t.getLastMessageDate().toISOString(), snippet: snip };
   });
   return { ok: true, now: now.toISOString(), events: events, mail: { unread: GmailApp.getInboxUnreadCount(), items: items } };
 }
@@ -302,6 +307,8 @@ function upload_(p) {
   const got = cache.getAll(keys);
   let s = ''; for (let j = 0; j < n; j++) { const x = got[keys[j]]; if (x == null) return { ok: false, code: 'retry', error: '조각이 빠졌어요. 다시 보낼게요.' }; s += x; }
   cache.removeAll(keys);
+  const a = String(p.a || '');
+  if (BODY_ACTS.indexOf(a) >= 0) return bodyAct_(a, decodeBody_(s));
   return data_(decodeBody_(s));
 }
 function dRead_(all, key) {
@@ -428,4 +435,86 @@ function addEvent_(p) {
     ev = cal.createEvent(title, start, end, opts);
   }
   return { ok: true, id: ev.getId(), title: title };
+}
+
+// ---------------- Claude 비서가 시키는 일 (일정 고치기·지우기, 메일 읽기·답장 초안, 기억, 기기끼리 보내기) ----------------
+const BODY_ACTS = ['evedit', 'draft', 'mailget', 'brain', 'push', 'box'];
+function bodyAct_(a, b) {
+  b = b || {};
+  if (a === 'evedit') return evEdit_(b);
+  if (a === 'draft') return draft_(b);
+  if (a === 'mailget') return mailGet_(b);
+  if (a === 'brain') return brain_(b);
+  if (a === 'push') return push_(b);
+  if (a === 'box') return { ok: true, inbox: popBox_(String(b.to || 'phone')), brain: brainList_() };
+  return { ok: false, error: '모르는 요청이에요.' };
+}
+function evEdit_(b) {
+  const id = String(b.id || '');
+  const cal = CalendarApp.getDefaultCalendar();
+  const ev = id ? cal.getEventById(id) : null;
+  if (!ev) return { ok: false, error: '그 일정을 캘린더에서 찾지 못했어요.' };
+  const title = ev.getTitle();
+  if (b.del) { ev.deleteEvent(); return { ok: true, title: title, del: true }; }
+  if (b.title) ev.setTitle(clip_(b.title, 200));
+  if (b.start) {
+    const st = new Date(b.start); if (isNaN(st.getTime())) return { ok: false, error: '시간 형식이 잘못됐어요.' };
+    const len = ev.getEndTime().getTime() - ev.getStartTime().getTime();
+    let en = b.end ? new Date(b.end) : new Date(st.getTime() + len);
+    if (isNaN(en.getTime()) || en <= st) en = new Date(st.getTime() + Math.max(len, 30 * 60000));
+    ev.setTime(st, en);
+  } else if (b.end) {
+    const en = new Date(b.end); if (!isNaN(en.getTime()) && en > ev.getStartTime()) ev.setTime(ev.getStartTime(), en);
+  }
+  if (b.location != null && b.location !== '') ev.setLocation(clip_(b.location, 200));
+  return { ok: true, title: ev.getTitle(), start: ev.getStartTime().toISOString() };
+}
+function draft_(b) {
+  const body = clip_(b.body, 6000);
+  if (!body.trim()) return { ok: false, error: '초안 내용이 비어 있어요.' };
+  if (b.id) {
+    const t = GmailApp.getThreadById(String(b.id));
+    if (!t) return { ok: false, error: '그 메일을 찾지 못했어요.' };
+    const d = t.createDraftReply(body);
+    return { ok: true, reply: true, subject: t.getFirstMessageSubject() || '', draft: d.getId() };
+  }
+  const to = clip_(b.to, 300).trim();
+  if (!to) return { ok: false, error: '받는 사람이 없어요.' };
+  const d = GmailApp.createDraft(to, clip_(b.subject, 200) || '(제목 없음)', body);
+  return { ok: true, reply: false, subject: clip_(b.subject, 200), draft: d.getId() };
+}
+function mailGet_(b) {
+  const t = b.id ? GmailApp.getThreadById(String(b.id)) : null;
+  if (!t) return { ok: false, error: '그 메일을 찾지 못했어요.' };
+  const msgs = t.getMessages().slice(-3);
+  let left = 5000;
+  const out = msgs.map(function (m) {
+    let body = String(m.getPlainBody() || '').replace(/\n{3,}/g, '\n\n').trim();
+    body = body.slice(0, Math.max(300, Math.floor(left / msgs.length))); left -= body.length;
+    return { from: m.getFrom(), date: m.getDate().toISOString(), body: body };
+  });
+  return { ok: true, id: t.getId(), subject: t.getFirstMessageSubject() || '', msgs: out };
+}
+// 오목이가 기억해 둘 것 (내 계정 사용자 속성, 최대 60개)
+function brainList_() { try { return JSON.parse(US_().getProperty('BRAIN') || '[]'); } catch (e) { return []; } }
+function brain_(b) {
+  let l = brainList_();
+  if (b.del) { const q = String(b.del).replace(/\s+/g, ''); l = l.filter(function (x) { const k = String(x).replace(/\s+/g, ''); return !(k.indexOf(q) >= 0 || (k.length >= 2 && q.indexOf(k) >= 0)); }); }
+  if (b.add) { const x = clip_(b.add, 200).trim(); if (x && l.indexOf(x) < 0) l.push(x); while (l.length > 60) l.shift(); }
+  US_().setProperty('BRAIN', JSON.stringify(l));
+  return { ok: true, brain: l };
+}
+// PC ↔ 휴대폰 보내기 함
+function popBox_(to) {
+  if (['pc', 'phone'].indexOf(to) < 0) return [];
+  const k = 'BOX_' + to;
+  return withLock_(function () { let l = []; try { l = JSON.parse(US_().getProperty(k) || '[]'); } catch (e) { } if (l.length) US_().deleteProperty(k); return l; });
+}
+function push_(b) {
+  const to = String(b.to || '');
+  if (['pc', 'phone'].indexOf(to) < 0) return { ok: false, error: '보낼 곳이 잘못됐어요.' };
+  const it = { text: clip_(b.text, 2000), url: clip_(b.url, 1000), at: new Date().toISOString() };
+  if (!it.text && !it.url) return { ok: false, error: '보낼 내용이 없어요.' };
+  withLock_(function () { const k = 'BOX_' + to; let l = []; try { l = JSON.parse(US_().getProperty(k) || '[]'); } catch (e) { } l.push(it); while (l.length > 20) l.shift(); US_().setProperty(k, JSON.stringify(l)); });
+  return { ok: true, to: to };
 }

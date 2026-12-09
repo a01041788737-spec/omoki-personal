@@ -114,15 +114,15 @@ data class CalEvent(
     }
 }
 
-data class Mail(val id: String, val subject: String, val from: String, val date: Long) {
+data class Mail(val id: String, val subject: String, val from: String, val date: Long, val snippet: String = "") {
     val sender: String get() {
         val m = Regex("^\\s*\"?([^\"<]+?)\"?\\s*<").find(from)
         return (m?.groupValues?.get(1) ?: from).trim()
     }
-    fun toJson(): JSONObject = JSONObject().put("id", id).put("subject", subject).put("from", from).put("date", date)
+    fun toJson(): JSONObject = JSONObject().put("id", id).put("subject", subject).put("from", from).put("date", date).put("snippet", snippet)
     companion object {
-        fun fromServer(o: JSONObject) = Mail(o.optString("id"), o.optString("subject", "(제목 없음)"), o.optString("from"), msOf(o.opt("date")) ?: 0L)
-        fun fromJson(o: JSONObject) = Mail(o.getString("id"), o.optString("subject"), o.optString("from"), o.optLong("date"))
+        fun fromServer(o: JSONObject) = Mail(o.optString("id"), o.optString("subject", "(제목 없음)"), o.optString("from"), msOf(o.opt("date")) ?: 0L, o.optString("snippet"))
+        fun fromJson(o: JSONObject) = Mail(o.getString("id"), o.optString("subject"), o.optString("from"), o.optLong("date"), o.optString("snippet"))
     }
 }
 

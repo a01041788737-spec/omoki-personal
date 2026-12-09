@@ -224,46 +224,176 @@ class Assistant(private val ctx: Context) {
         return Reply("퇴근 기록했어요 👋 $at\n오늘도 수고 많았어요!", mood = "happy")
     }
     // ---------- Claude 연결 ----------
-    private fun aiContext(): String {
+    private var evMap = HashMap<String, com.adeccokorea.omoki.data.CalEvent>()
+    private var mailMap = HashMap<String, com.adeccokorea.omoki.data.Mail>()
+    private class Flags(val brief: Boolean = false, val week: Boolean = false, val done: Boolean = false, val memo: Boolean = false, val clip: Boolean = false, val clipText: String = "")
+    private fun clipNow(): String = try {
+        ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim() ?: ""
+    } catch (e: Exception) { "" }
+    fun brain(): List<String> = try { val a = JSONArray(Store.pref("brain", "[]")); (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } catch (e: Exception) { emptyList() }
+    private fun aiContext(q: String, f: Flags): String {
         val st = Store.s; val now = java.time.LocalDateTime.now()
-        val wk = listOf("월", "화", "수", "목", "금", "토", "일")[now.dayOfWeek.value - 1]
-        val sb = StringBuilder("- 지금: ${now.toLocalDate()} ($wk) ${"%02d:%02d".format(now.hour, now.minute)}\n")
+        val wkn = listOf("월", "화", "수", "목", "금", "토", "일")
+        val wk = wkn[now.dayOfWeek.value - 1]
+        val sb = StringBuilder("- 기기: 휴대폰(안드로이드) · 지금: ${now.toLocalDate()} ($wk) ${"%02d:%02d".format(now.hour, now.minute)}\n")
+        val br = brain(); if (br.isNotEmpty()) { sb.append("- 사용자가 기억해 달라고 한 것:\n"); br.forEach { sb.append("  · $it\n") } }
         val tds = st.todos.filter { !it.done }.take(25)
         if (tds.isEmpty()) sb.append("- 남은 할 일: 없음\n") else {
             sb.append("- 남은 할 일:\n")
             for (t in tds) sb.append("  · ${t.title}" + (t.due?.let { " (마감 " + Kt.formatWhen(it, t.hasTime) + ")" } ?: "") + (if (t.pri) " ★" else "") + "\n")
         }
+        evMap = HashMap(); mailMap = HashMap()
         if (st.account.signedIn) {
-            val nowMs = System.currentTimeMillis(); val lim = nowMs + 2 * 86400_000L
-            val evs = st.events.filter { it.end > nowMs && it.start < lim }.take(12)
-            if (evs.isNotEmpty()) { sb.append("- 오늘·내일 일정:\n"); for (e in evs) sb.append("  · ${Kt.formatWhen(e.start, !e.allDay)} ${e.title}\n") }
+            val wide = f.week || f.brief || Regex("일정|회의|미팅|약속|캘린더|옮겨|미뤄|당겨|취소|주간|이번\\s*주|다음\\s*주|[월화수목금토일]요일").containsMatchIn(q)
+            val nowMs = System.currentTimeMillis(); val lim = nowMs + (if (wide) 8 else 2) * 86400_000L
+            val evs = st.events.filter { it.end > nowMs && it.start < lim }.take(30)
+            if (evs.isNotEmpty()) {
+                sb.append(if (wide) "- 일정 (앞으로 1주):\n" else "- 오늘·내일 일정:\n")
+                evs.forEachIndexed { i, e -> evMap["e${i + 1}"] = e; sb.append("  · [e${i + 1}] ${Kt.formatWhen(e.start, !e.allDay)}" + (if (!e.allDay) "~" + Kt.ldt(e.end).let { "%02d:%02d".format(it.hour, it.minute) } else " 종일") + " ${e.title}" + (if (e.location.isNotBlank()) " @${e.location}" else "") + "\n") }
+            } else sb.append("- 가까운 일정: 없음\n")
             if (st.unread > 0) sb.append("- 안 읽은 메일 ${st.unread}통\n")
+            if (f.brief || Regex("메일|편지|답장|회신").containsMatchIn(q)) st.mails.take(10).forEachIndexed { i, m -> mailMap["m${i + 1}"] = m; sb.append("  · [m${i + 1}] ${m.subject} — ${m.sender} : ${m.snippet}\n") }
         } else sb.append("- 캘린더·메일: 연결 안 됨\n")
+        if (f.done || f.week || Regex("오늘\\s*한\\s*일|일지|회고|끝낸|뭐\\s*했").containsMatchIn(q)) {
+            val since = Kt.ms(Kt.today().minusDays(if (f.week) 7 else 0))
+            val dn = st.todos.filter { it.done && (it.doneAt ?: 0) >= since }.sortedBy { it.doneAt }
+            sb.append(if (f.week) "- 지난 7일 끝낸 일:\n" else "- 오늘 끝낸 일:\n")
+            if (dn.isEmpty()) sb.append("  · (없음)\n") else dn.take(60).forEach { sb.append("  · ${Kt.formatWhen(it.doneAt ?: 0, true)} ${it.title}\n") }
+        }
+        if (f.memo || q.contains("메모")) Store.s.memos.take(12).forEach { if (it.text.isNotBlank()) sb.append("  · 메모: " + it.text.replace(Regex("\\s+"), " ").take(160) + "\n") }
+        if (f.clip || Regex("복사|클립보드").containsMatchIn(q)) {
+            val c = f.clipText.ifEmpty { clipNow() }
+            sb.append(if (c.isNotEmpty()) "- 복사한 글 (클립보드):\n<<<\n${c.take(3000)}\n>>>\n" else "- 복사한 글: (클립보드가 비어 있음)\n")
+        }
         return sb.toString()
     }
     private val aiHist = ArrayList<Pair<String, String>>()
     private var aiHistAt = 0L
-    private suspend fun askClaude(t: String): Reply {
+    private class Plan(val text: String, val cmds: List<String>, val acts: List<JSONObject>, val reply: String, val ev: Map<String, com.adeccokorea.omoki.data.CalEvent>, val mail: Map<String, com.adeccokorea.omoki.data.Mail>)
+    private var pending: Plan? = null; private var pendingAt = 0L
+    private fun yesNo(t0: String): Int {
+        val t = t0.trim().replace(Regex("[.!~ㅎㅋ]+$"), "").trim()
+        if (Regex("^(응|어|네|넵|예|ㅇㅇ|ㅇㅋ|오케이|ok|좋아|좋아요|그래|그래요|해|해줘|해 줘|해주세요|실행|진행|진행해|고고|ㄱㄱ|콜|맞아|부탁해)$", RegexOption.IGNORE_CASE).matches(t)) return 1
+        if (Regex("^(아니|아니요|아뇨|ㄴㄴ|노|싫어|취소|취소해|하지마|하지 마|됐어|그만|안 해|안해)$").matches(t)) return -1
+        return 0
+    }
+    /** Claude 에게 맡기는 / 명령 */
+    private suspend fun preset(t: String): Reply? {
+        val m = Regex("^/\\s*(브리핑|일지\\s*정리|주간\\s*회고|정리\\s*되돌리기|정리|할\\s*일\\s*뽑기|다듬기|존댓말|영어로|요약|기억\\s*목록|기억|잊어|다운로드\\s*정리)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
+        val k = m.groupValues[1].replace(Regex("\\s+"), ""); val arg = m.groupValues[2].trim()
+        when (k) {
+            "기억목록" -> { val b = brain(); return Reply(if (b.isEmpty()) "아직 기억해 둔 게 없어요.\n'/기억 내용' 으로 알려 주세요." else "기억해 둔 것 🧠\n" + b.takeLast(15).joinToString("\n") { "· $it" }) }
+            "기억" -> { if (arg.isEmpty()) return Reply("예) /기억 주간보고는 금요일 5시까지"); return Reply(remember(arg, true), mood = "happy") }
+            "잊어" -> { if (arg.isEmpty()) return Reply("예) /잊어 주간보고"); return Reply(remember(arg, false)) }
+            "정리되돌리기", "다운로드정리" -> return Reply("다운로드 폴더 정리는 PC 오목이에서만 할 수 있어요.")
+        }
+        if (!com.adeccokorea.omoki.data.Ai.on() || dict.aiModel.isEmpty()) return Reply("Claude 연결이 필요해요. (설정 > Claude 연결)")
+        val clipT = if (arg.isNotEmpty()) arg else ""
+        val (pr, f) = when (k) {
+            "브리핑" -> "오늘 브리핑해 줘. 오늘 남은 일정, 답이 필요해 보이는 메일, 할 일 우선순위(무엇부터 할지), 날씨·준비물을 짧게 묶어서. 명령은 실행하지 마." to Flags(brief = true)
+            "일지정리" -> "오늘 기록과 남은 할 일로 업무일지 초안을 써 줘. 형식: [오늘 한 일] / [진행 중] / [내일 할 일], 각 줄은 · 로 짧게. 완성된 일지는 acts 의 clip 으로 클립보드에 넣고, reply 에도 일지를 보여 줘." to Flags(done = true, memo = true)
+            "주간회고" -> "지난 7일 기록으로 주간 회고를 써 줘. [잘한 것] / [밀린 것] / [다음 주에 할 것] 으로 짧게. 완성본은 acts 의 clip 으로 클립보드에 넣고, reply 에도 보여 줘." to Flags(week = true)
+            "정리", "할일뽑기" -> "'복사한 글'에서 해야 할 일과 일정(날짜·시간이 있는 약속)을 뽑아 오목이 명령(commands)으로 등록해 줘. 날짜가 없으면 할 일, 시간이 있으면 일정으로. reply 에는 무엇을 넣었는지 목록으로." to Flags(clip = true, clipText = clipT)
+            "다듬기" -> "'복사한 글'을 뜻은 그대로 두고 자연스럽고 깔끔한 업무용 문장으로 다듬어 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에 다듬은 글을 보여 줘." to Flags(clip = true, clipText = clipT)
+            "존댓말" -> "'복사한 글'을 정중한 존댓말(업무 메일·메신저 말투)로 바꿔 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에 바꾼 글을 보여 줘." to Flags(clip = true, clipText = clipT)
+            "영어로" -> "'복사한 글'을 자연스러운 업무용 영어로 번역해 줘. 결과는 acts 의 clip 으로 클립보드에 넣고, reply 에는 번역문을 그대로 보여 줘." to Flags(clip = true, clipText = clipT)
+            else -> "'복사한 글'을 핵심만 3~5줄로 요약해 줘 (· 로 시작). 요약은 acts 의 clip 으로도 넣어 줘." to Flags(clip = true, clipText = clipT)
+        }
+        return askClaude(t, pr, f, big = true)
+    }
+    private suspend fun remember(x: String, add: Boolean): String {
+        val l = brain().toMutableList()
+        if (add) { l.remove(x); l.add(x); while (l.size > 60) l.removeAt(0) } else { val k = x.replace(Regex("\\s+"), ""); l.removeAll { it.replace(Regex("\\s+"), "").contains(k) } }
+        Store.setPref("brain", JSONArray(l).toString())
+        if (Store.s.account.signedIn) com.adeccokorea.omoki.data.Sync.act("brain", JSONObject().put(if (add) "add" else "del", x))
+        return if (add) "기억할게요 🧠 · $x" else "잊었어요 · $x"
+    }
+    private suspend fun askClaude(t: String, prompt: String = t, f: Flags = Flags(), big: Boolean = false, follow: Triple<String, String, String>? = null): Reply {
         val now = System.currentTimeMillis()
         if (now - aiHistAt > 3600_000L) aiHist.clear()
         val msgs = JSONArray()
         for ((role, c) in aiHist) msgs.put(JSONObject().put("role", role).put("content", c))
-        msgs.put(JSONObject().put("role", "user").put("content", t))
-        val ctx = aiContext() + (if (t.contains("메모")) Store.s.memos.take(12).joinToString("", "- 최근 메모:\n") { "  · " + it.text.replace(Regex("\\s+"), " ").take(120) + "\n" } else "")
-        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctx, msgs)
+        val ctxS: String
+        if (follow != null) {
+            msgs.put(JSONObject().put("role", "user").put("content", follow.first)).put(JSONObject().put("role", "assistant").put("content", follow.second)).put(JSONObject().put("role", "user").put("content", prompt))
+            ctxS = follow.third
+        } else { msgs.put(JSONObject().put("role", "user").put("content", prompt)); ctxS = aiContext(t, f) }
+        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctxS, msgs, if (big || follow != null) 1500 else 900)
         if (!r.ok) return Reply("✨ ${r.error}", mood = "oops")
-        if (r.raw.isNotBlank()) { aiHist.add("user" to t); aiHist.add("assistant" to r.raw.trim()); while (aiHist.size > 16) aiHist.removeAt(0); aiHistAt = now }
-        if (r.commands.isEmpty()) return Reply("✨ " + r.reply.trim().ifEmpty { "음… 잘 모르겠어요." })
-        snap = Snap(System.currentTimeMillis(), "Claude: $t", Store.s.todos, Store.s.memos, Store.s.notes)
-        var eff: Effect? = null; var fail = 0
-        for (c in r.commands) {
-            val m = understand(c)
-            if (m == null) { fail++; continue }
-            try { val rr = run(m, true); if (rr.effect != null) eff = rr.effect } catch (e: Exception) { fail++ }
+        // 메일 본문이 필요하면 가져와서 한 번 더
+        if (follow == null && r.need.startsWith("mail:")) {
+            val m = mailMap[r.need.removePrefix("mail:")]
+            if (m != null) {
+                val g = com.adeccokorea.omoki.data.Sync.act("mailget", JSONObject().put("id", m.id))
+                if (!g.ok) return Reply("✨ 메일을 읽지 못했어요. ${g.error}", mood = "oops")
+                val sb = StringBuilder("[메일 원문] 제목: ${g.data.optString("subject")}\n")
+                val ms = g.data.optJSONArray("msgs") ?: JSONArray()
+                for (i in 0 until ms.length()) { val x = ms.optJSONObject(i) ?: continue; sb.append("--- 보낸 사람: ${x.optString("from")}\n${x.optString("body")}\n") }
+                sb.append("위 메일 내용을 바탕으로 처음 요청에 답해 줘. need 는 다시 쓰지 마.")
+                return askClaude(t, sb.toString(), f, true, Triple(prompt, r.raw.trim(), ctxS))
+            }
         }
-        val tail = (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + "\n되돌리려면 '방금 거 취소해줘'"
-        return Reply("✨ " + r.reply.trim() + tail, effect = eff, mood = if (fail > 0) "oops" else "happy")
+        if (r.raw.isNotBlank()) { aiHist.add("user" to (follow?.first ?: prompt)); aiHist.add("assistant" to r.raw.trim()); while (aiHist.size > 16) aiHist.removeAt(0); aiHistAt = now }
+        val plan = Plan(t, r.commands, r.acts, r.reply.trim(), HashMap(evMap), HashMap(mailMap))
+        if (plan.cmds.isEmpty() && plan.acts.isEmpty()) return Reply("✨ " + plan.reply.ifEmpty { "음… 잘 모르겠어요." })
+        val risky = plan.acts.filter { it.optString("t") in listOf("event_edit", "event_del") }
+        if (risky.isNotEmpty()) {
+            pending = plan; pendingAt = System.currentTimeMillis()
+            val sum = risky.joinToString("\n") { a -> val e = plan.ev[a.optString("e")]; val en = e?.let { Kt.formatWhen(it.start, !it.allDay) + " " + it.title } ?: "일정"
+                if (a.optString("t") == "event_del") "· 일정 지우기: $en" else "· 일정 바꾸기: $en" + (a.optString("start").takeIf { it.isNotBlank() }?.let { " → $it" } ?: "") + (a.optString("title").takeIf { it.isNotBlank() }?.let { " (제목: $it)" } ?: "") }
+            return Reply("✨ ${plan.reply}\n$sum\n이대로 할까요?", JSONObject().put("type", "choice").put("options", JSONArray().put(JSONObject().put("label", "네, 해 주세요").put("cmd", "응")).put(JSONObject().put("label", "취소").put("cmd", "아니"))), mood = "")
+        }
+        return runPlan(plan)
     }
+    private suspend fun runPlan(plan: Plan): Reply {
+        var eff: Effect? = null; var fail = 0; val notes = ArrayList<String>()
+        if (plan.cmds.isNotEmpty()) {
+            snap = Snap(System.currentTimeMillis(), "Claude: ${plan.text}", Store.s.todos, Store.s.memos, Store.s.notes)
+            for (c in plan.cmds) {
+                val m = understand(c)
+                if (m == null) { fail++; continue }
+                try { val rr = run(m, true); if (rr.effect != null) eff = rr.effect } catch (e: Exception) { fail++ }
+            }
+        }
+        for (a in plan.acts) {
+            try {
+                when (a.optString("t")) {
+                    "event_edit", "event_del" -> {
+                        val e = plan.ev[a.optString("e")]; if (e == null) { fail++; notes.add("· 고칠 일정을 찾지 못했어요"); continue }
+                        val b = JSONObject().put("id", e.id)
+                        if (a.optString("t") == "event_del") b.put("del", 1) else {
+                            a.optString("title").takeIf { it.isNotBlank() }?.let { b.put("title", it) }
+                            val st = a.optString("start"); val en = a.optString("end")
+                            if (st.isNotBlank()) { val iso = isoOf(st); if (iso == null) { fail++; notes.add("· 시간을 알아듣지 못했어요"); continue }; b.put("start", iso) }
+                            if (en.isNotBlank()) isoOf(en)?.let { b.put("end", it) }
+                            a.optString("location").takeIf { it.isNotBlank() }?.let { b.put("location", it) }
+                        }
+                        val r = com.adeccokorea.omoki.data.Sync.act("evedit", b)
+                        if (r.ok) notes.add(if (r.data.optBoolean("del")) "· 캘린더에서 지웠어요: ${e.title}" else "· 캘린더를 바꿨어요: ${r.data.optString("title")}") else { fail++; notes.add("· ${r.error}") }
+                    }
+                    "mail_draft" -> {
+                        val b = JSONObject().put("body", a.optString("body"))
+                        val mk = a.optString("m")
+                        if (mk.isNotBlank()) { val m = plan.mail[mk]; if (m == null) { fail++; continue }; b.put("id", m.id) } else b.put("to", a.optString("to")).put("subject", a.optString("subject"))
+                        val r = com.adeccokorea.omoki.data.Sync.act("draft", b)
+                        if (r.ok) { notes.add("· 지메일 임시보관함에 답장 초안을 넣었어요. 확인하고 직접 보내 주세요."); if (eff == null) eff = Effect.OpenUrl("https://mail.google.com/mail/mu/mp/#tl/Drafts") } else { fail++; notes.add("· ${r.error}") }
+                    }
+                    "remember", "forget" -> { val x = a.optString("text").trim(); if (x.isNotEmpty()) remember(x, a.optString("t") == "remember") }
+                    "clip" -> { val x = a.optString("text"); if (x.isNotBlank()) { eff = Effect.Copy(x); notes.add("· 결과를 복사해 뒀어요") } }
+                    "to_pc" -> { val x = (a.optString("text") + "\n" + a.optString("url")).trim(); if (x.isNotEmpty()) { Store.queueClip(x); com.adeccokorea.omoki.work.Reminders.syncSoon(ctx); notes.add("· PC로 보냈어요 💻 (PC 오목이가 받으면 복사돼요)") } }
+                    "open_file", "find_files", "tidy_downloads", "to_phone" -> notes.add("· 그건 PC 오목이에서만 할 수 있어요")
+                    else -> fail++
+                }
+            } catch (e: Exception) { fail++ }
+        }
+        val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (plan.cmds.isNotEmpty()) "\n되돌리려면 '방금 거 취소해줘'" else "")
+        return Reply(("✨ " + plan.reply + tail).trim(), effect = eff, mood = if (fail > 0) "oops" else "happy")
+    }
+    private fun isoOf(s: String): String? = try {
+        val t = s.trim().replace('T', ' ')
+        val ldt = if (t.length <= 10) java.time.LocalDate.parse(t).atStartOfDay() else java.time.LocalDateTime.parse(t.take(16), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+        ldt.atZone(java.time.ZoneId.systemDefault()).toInstant().toString()
+    } catch (e: Exception) { null }
     private fun undo(): Reply {
         val u = snap
         if (u == null || System.currentTimeMillis() - u.at > 1800_000) return Reply("되돌릴 게 없어요. (말로 한 일만, 30분 안에 되돌릴 수 있어요)")
@@ -359,6 +489,11 @@ class Assistant(private val ctx: Context) {
     suspend fun answer(input: String): Reply {
         val t = input.trim()
         if (t.isEmpty()) return Reply("말씀해 주세요! 삐요")
+        pending?.let { p ->
+            val yn = yesNo(t)
+            if (yn != 0 && System.currentTimeMillis() - pendingAt < 600_000) { pending = null; return if (yn > 0) runPlan(p) else Reply("알겠어요, 하지 않을게요.") }
+        }
+        if (t.startsWith("/")) preset(t)?.let { return it }
         Kt.tryCalc(t)?.let { return Reply("= $it", effect = null, mood = "happy") }
         Kt.tryDateCalc(t)?.let { return Reply(it) }
         if (Regex("\\d").containsMatchIn(t)) {

@@ -129,5 +129,45 @@ Check '사진 저장' ($pm.img -eq 'p_photo123' -and (Test-Path (Join-Path $Shot
 for ($i = 0; $i -lt 260; $i++) { [void]$Todos.Add((New-Todo "속도 시험 $i" (Get-Date) $false)) }
 $ms = (Measure-Command { Stamp-DS }).TotalMilliseconds; $ms2 = (Measure-Command { Stamp-DS }).TotalMilliseconds
 Check "바뀜 확인 속도 (처음 $([int]$ms)ms, 다음 $([int]$ms2)ms)" ($ms2 -lt 400)
+
+"[Claude 비서 도구]"
+$AI = @{ text = ''; pending = $null; pendingAt = [datetime]::MinValue; evMap = @{}; mailMap = @{}; hist = (New-Object System.Collections.ArrayList) }
+$Cfg.brain = @()
+function Save-Settings { }
+function Test-AiOn { return $true }
+$pz = [ordered]@{ '/브리핑' = 'ai'; '/정리' = 'ai'; '/정리 되돌리기' = 'tidyundo'; '/다듬기 안녕하세요 반가워요' = 'ai'; '/기억 주간보고는 금요일 5시' = 'brain'; '/기억 목록' = 'brain'; '/잊어 주간보고' = 'brain'; '/일지 정리' = 'ai'; '/주간 회고' = 'ai'; '/다운로드 정리' = 'ai' }
+foreach ($k in $pz.GetEnumerator()) {
+    $a = Get-QuickAction $k.Key; Check ("명령 " + $k.Key) ($a -and $a.type -eq $k.Value) $(if ($a) { $a.type + ' ' + $a.label } else { '(없음)' })
+}
+Check '정리 되돌리기 ≠ 정리' ((Ai-Preset '/정리 되돌리기').type -eq 'tidyundo')
+Check '다듬기 글 넘기기' ((Ai-Preset '/다듬기 안녕하세요').flags.cliptext -eq '안녕하세요')
+Check '기억 목록은 목록' ((Ai-Preset '/기억 목록').list -eq $true)
+foreach ($y in @('응', '네!', 'ㅇㅇ', '그래요', '해줘')) { Check "예: $y" ((Ai-YesNo $y) -eq 1) }
+foreach ($y in @('아니', '취소', '됐어')) { Check "아니오: $y" ((Ai-YesNo $y) -eq -1) }
+Check '그냥 말은 0' ((Ai-YesNo '내일 회의 몇 시야') -eq 0)
+$iso = To-UtcIso '2026-12-10 16:00'; Check '시간 → UTC' ($iso -match '^2026-12-10T\d\d:00:00Z$') $iso
+$S.events = @([pscustomobject]@{ id = 'ev-abc@google.com'; title = '팀 회의'; start = (Get-Date).Date.AddDays(1).AddHours(15); end = (Get-Date).Date.AddDays(1).AddHours(16); allDay = $false; location = '' })
+$S.mails = @([pscustomobject]@{ id = 'th1'; subject = '견적 요청'; from = '김대리'; date = (Get-Date); snippet = '견적서 부탁드립니다' }); $S.unread = 1
+$AI.text = '내일 회의 4시로 옮기고 견적 메일 답장 써줘'
+$cx = Ai-Context @{}
+Check '맥락: 일정 번호' ($cx -match '\[e1\] .+팀 회의' -and $AI.evMap['e1'].id -eq 'ev-abc@google.com') $cx
+Check '맥락: 메일 번호' ($cx -match '\[m1\] 견적 요청' -and $AI.mailMap['m1'].id -eq 'th1')
+$Cfg.brain = @('주간보고는 금요일 5시'); Check '맥락: 기억' ((Ai-Context @{}) -match '주간보고는 금요일')
+$plan = @{ text = 'x'; cmds = @(); acts = @(); reply = ''; evMap = $AI.evMap; mailMap = $AI.mailMap }
+$script:Sent.Clear()
+$r = Ai-RunAct ([pscustomobject]@{ t = 'event_edit'; e = 'e1'; start = '2026-12-10 16:00' }) $plan
+$d = $script:Sent[0].p.d; $pad = '=' * ((4 - $d.Length % 4) % 4); $b = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($d.Replace('-', '+').Replace('_', '/')) + $pad)) | ConvertFrom-Json
+Check '일정 바꾸기 요청' ($script:Sent[0].kind -eq 'evedit' -and $b.id -eq 'ev-abc@google.com' -and $b.start) "$($script:Sent[0].kind) $($b | ConvertTo-Json -Compress)"
+$script:Sent.Clear(); $r = Ai-RunAct ([pscustomobject]@{ t = 'mail_draft'; m = 'm1'; body = ('네 견적서 보내드리겠습니다. ' * 60) }) $plan
+Check '긴 초안은 조각으로' ($script:Sent[0].kind -eq 'xup' -and $script:Sent[0].p.a -eq 'draft' -and [int]$script:Sent[0].p.n -gt 1) "$($script:Sent[0].kind) n=$($script:Sent[0].p.n)"
+$st = $script:Sent[0].ctx; $script:Sent.Clear(); Body-Next $st @{ ok = $true; data = [pscustomobject]@{ part = 0 } }
+Check '다음 조각' ($script:Sent.Count -eq 1 -and [int]$script:Sent[0].p.i -eq 1)
+$r = Ai-RunAct ([pscustomobject]@{ t = 'remember'; text = '차번호 12가3456' }) $plan; Check '기억하기' ($Cfg.brain -contains '차번호 12가3456')
+$r = Ai-RunAct ([pscustomobject]@{ t = 'forget'; text = '차번호' }) $plan; Check '잊기' (-not ($Cfg.brain -match '차번호'))
+$r = Ai-RunAct ([pscustomobject]@{ t = 'event_del'; e = 'e9' }) $plan; Check '없는 일정' ($r.fail)
+# 확인 받기
+$AI.pending = @{ text = 't'; cmds = @(); acts = @(); reply = ''; evMap = @{}; mailMap = @{} }; $AI.pendingAt = Get-Date
+$a = Get-QuickAction '응'; Check '대기 중 응 → 실행' ($a.type -eq 'aiok')
+$r = Run-QuickAction (Get-QuickAction '아니') ; Check '아니 → 취소' ($r.message -eq '취소했어요' -and -not $AI.pending)
 Remove-Item $tmp -Recurse -Force
 if ($fail) { "실패 $fail 개"; exit 1 } else { "모두 통과" }

@@ -144,6 +144,7 @@ object Sync {
         val evs = d.optJSONArray("events").mapObjects { CalEvent.fromServer(it) }.sortedBy { it.start }
         val mail = d.optJSONObject("mail")
         val mails = mail?.optJSONArray("items").mapObjects { Mail.fromServer(it) }
+        d.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
         Store.edit { st ->
             st.copy(events = evs, mails = mails, unread = mail?.optInt("unread") ?: 0, lastCal = System.currentTimeMillis(),
                 account = st.account.copy(name = d.optString("name", st.account.name).ifBlank { st.account.name }, email = d.optString("user", st.account.email).ifBlank { st.account.email }))
@@ -159,6 +160,14 @@ object Sync {
         else { x.put("start", java.time.Instant.ofEpochMilli(start).toString()).put("end", java.time.Instant.ofEpochMilli(start + minutes * 60_000L).toString()) }
         val r = Api.call("add", x)
         if (r.ok) run(withCal = true)
+        return r
+    }
+
+    /** Claude 비서가 시키는 일 (일정 고치기·지우기, 메일 읽기·답장 초안, 기억) */
+    suspend fun act(action: String, body: JSONObject): Api.Res {
+        val r = Api.call(action, JSONObject().put("body", body))
+        if (r.ok && action == "brain") r.data.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
+        if (r.ok && action == "evedit") run(withCal = true)
         return r
     }
 

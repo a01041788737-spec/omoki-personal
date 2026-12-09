@@ -1,11 +1,11 @@
 {
- "version": "3.18.2",
- "notes": "로그인해도 연결이 자꾸 끊기던 문제 고침 (남아 있던 크롬 연결 도우미가 회사 계정으로 요청을 가로채던 문제)",
+ "version": "3.19.0",
+ "notes": "Claude 비서 기능 확장: 일정 바꾸기·지우기(확인 후), 메일 요약·답장 초안, 복사한 글 → 할 일·일정, 글 다듬기·존댓말·영어, AI 브리핑·업무일지·주간 회고, 기억하기, 파일 찾기·열기, 다운로드 정리, 휴대폰↔PC 보내기",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "71b561da06fd504be2041eb87e80f4371548e5b9646c281bd407d083d9d918f9"
+    "sha256": "2be44b6c2d92d17c8fff94670d01aba4a38752a0e350619fabb50cb242decbf9"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "5fd426a005e731af161c74f919af43b05d269cb774d321f0bd7e735f5f275308"
+    "sha256": "62fa2dc593ea58d80adac466804c44278ee069409a01303a04c46bb7fc7bdb63"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -177,7 +177,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
+    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
    },
    {
     "path": "ui/index.html",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.18.2",
+  "version": "3.19.0",
   "shell": 11,
   "res": [
    {
@@ -331,7 +331,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
+    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
    },
    {
     "path": "ui/index.html",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "8fc1c65f6ef13f8ef573d59100eb183cf5a66aa7e94a6e6cba1dd22e7a0af51b"
+    "sha256": "3ce8f3a8611eb39f32d5cd41348b33031f40e1a80e481d38f251061a9ce9325a"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "5fd426a005e731af161c74f919af43b05d269cb774d321f0bd7e735f5f275308"
+    "sha256": "62fa2dc593ea58d80adac466804c44278ee069409a01303a04c46bb7fc7bdb63"
    },
    {
     "path": "install.command",
@@ -549,7 +549,7 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
+    "sha256": "208ebf0a7c78e22ea0641ccac7dd70362625297f46d0a635b1fc6b782b032312"
    },
    {
     "path": "res/ui/index.html",
