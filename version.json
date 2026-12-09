@@ -1,11 +1,11 @@
 {
- "version": "3.16.0",
- "notes": "Claude 연결: 못 알아들은 부탁·질문을 Claude 가 처리 (설정에서 API 키 입력)",
+ "version": "3.17.0",
+ "notes": "개인 구글 서버 연결, Claude 대화 비서(앞 대화 기억·긴 답 전체 보기·메모 요약), PC 키를 휴대폰과 자동 공유",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "f481844e25eff17845f081a02b3b2c1dd496c2e2e16e28ead9a97c3beb52603d"
+    "sha256": "9de00440a12e7280a397155f97be5b3687bc87761c0c6cce9704be821af16238"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "1119d6e34228403cd1bc9874f4aeba8482f3781149c84cb9202e25009119c653"
+    "sha256": "2853ab3138554734884ebe7ca42cbd17d8c1ca65e0e5308250073286313a7b5d"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -21,7 +21,7 @@
    },
    {
     "path": "google/webapp_url.txt",
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "sha256": "96ed56febbf4f928fc0ee586b47a0001ca937816052d2b22841adcaa23abad1b"
    },
    {
     "path": "launcher/OmokiLauncher.cs",
@@ -177,16 +177,16 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
+    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
    },
    {
     "path": "ui/index.html",
-    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
+    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
    }
   ]
  },
  "mac": {
-  "version": "3.16.0",
+  "version": "3.17.0",
   "shell": 11,
   "res": [
    {
@@ -331,15 +331,15 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
+    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
    },
    {
     "path": "ui/index.html",
-    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
+    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
    },
    {
     "path": "webapp_url.txt",
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "sha256": "96ed56febbf4f928fc0ee586b47a0001ca937816052d2b22841adcaa23abad1b"
    }
   ],
   "src": [
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "48db5ba7b36657849c691489598f13b3f4353726d4da2ebfb365aa9b172b2800"
+    "sha256": "94d83ccbb569a55bb3ab8e477730032f40e26cf9ff5697ab432dde12c1e7157f"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "1119d6e34228403cd1bc9874f4aeba8482f3781149c84cb9202e25009119c653"
+    "sha256": "2853ab3138554734884ebe7ca42cbd17d8c1ca65e0e5308250073286313a7b5d"
    },
    {
     "path": "install.command",
@@ -549,15 +549,15 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "2f032b227425ad7e6344b52209525c016a58d6c4a61e8689fc684c75b08f68a9"
+    "sha256": "e7c062fc5a8b8b0548469aa5ac920da6e80a39559b214e2f39d822951a528725"
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "c9519bfcf16dede1bc7cde139d80c2ad932176aea3da840d29cace1d0146d2cc"
+    "sha256": "74c7a144aa470d3612d2e95eb489053ac60c0028a8d17a8bf0ae7bc44497801d"
    },
    {
     "path": "res/webapp_url.txt",
-    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    "sha256": "96ed56febbf4f928fc0ee586b47a0001ca937816052d2b22841adcaa23abad1b"
    },
    {
     "path": "scripts/build_app.sh",

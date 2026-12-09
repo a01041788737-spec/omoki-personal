@@ -840,7 +840,7 @@ function renderSet(){
       <button class="btn" data-act="connect" style="align-self:flex-start;margin-top:6px">주소 저장</button></details></div></div>
       ${S.ai ? `<div class="section"><div class="sec-head"><h2>Claude 연결</h2></div><div class="form">
       <div class="status-line ${S.ai.hasKey && S.ai.on ? 'ok' : ''}">${S.ai.hasKey ? (S.ai.on ? `켜짐 · 오늘 ${S.ai.used}/${S.ai.limit}번 사용` : '꺼져 있어요') : 'API 키를 넣으면 켜져요'}</div>
-      <div class="note">오목이가 정해진 말로 못 알아들은 부탁·질문만 Claude 에게 물어봐요. 할 일·일정 이름과 지금 시각을 같이 보내고, 메모 내용은 보내지 않아요. 키는 이 PC 에만 암호화해서 저장돼요.</div>
+      <div class="note">오목이가 정해진 말로 못 알아들은 부탁·질문은 Claude 가 대화하듯 답해요. 앞 대화도 1시간 동안 기억해요. 할 일·일정 이름과 지금 시각을 같이 보내고, '메모'를 말할 때만 최근 메모를 보내요. 키는 이 PC 에 암호화해서 저장하고, 로그인돼 있으면 휴대폰 오목이도 같은 키를 받아 써요.</div>
       <div class="field"><label for="aiKey">API 키</label><input id="aiKey" type="password" autocomplete="off" placeholder="${S.ai.hasKey ? '저장됨 · 바꾸려면 새 키 입력' : 'sk-ant-...'}"></div>
       <div class="two"><div class="field"><label for="aiLimit">하루 최대 횟수</label><input id="aiLimit" type="number" min="10" max="5000" value="${S.ai.limit}"></div><div></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="aiSave">저장</button><button class="btn" data-act="aiToggle">${S.ai.on ? '끄기' : '켜기'}</button>${S.ai.hasKey ? '<button class="btn" data-act="aiDel">키 지우기</button>' : ''}</div></div></div>` : ''}

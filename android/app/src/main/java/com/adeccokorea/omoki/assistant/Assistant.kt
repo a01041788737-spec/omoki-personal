@@ -241,9 +241,18 @@ class Assistant(private val ctx: Context) {
         } else sb.append("- 캘린더·메일: 연결 안 됨\n")
         return sb.toString()
     }
+    private val aiHist = ArrayList<Pair<String, String>>()
+    private var aiHistAt = 0L
     private suspend fun askClaude(t: String): Reply {
-        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + aiContext(), t)
+        val now = System.currentTimeMillis()
+        if (now - aiHistAt > 3600_000L) aiHist.clear()
+        val msgs = JSONArray()
+        for ((role, c) in aiHist) msgs.put(JSONObject().put("role", role).put("content", c))
+        msgs.put(JSONObject().put("role", "user").put("content", t))
+        val ctx = aiContext() + (if (t.contains("메모")) Store.s.memos.take(12).joinToString("", "- 최근 메모:\n") { "  · " + it.text.replace(Regex("\\s+"), " ").take(120) + "\n" } else "")
+        val r = com.adeccokorea.omoki.data.Ai.ask(dict.aiModel, dict.aiSystem + "\n\n지금 상황:\n" + ctx, msgs)
         if (!r.ok) return Reply("✨ ${r.error}", mood = "oops")
+        if (r.raw.isNotBlank()) { aiHist.add("user" to t); aiHist.add("assistant" to r.raw.trim()); while (aiHist.size > 16) aiHist.removeAt(0); aiHistAt = now }
         if (r.commands.isEmpty()) return Reply("✨ " + r.reply.trim().ifEmpty { "음… 잘 모르겠어요." })
         snap = Snap(System.currentTimeMillis(), "Claude: $t", Store.s.todos, Store.s.memos, Store.s.notes)
         var eff: Effect? = null; var fail = 0

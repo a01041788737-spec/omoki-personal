@@ -280,7 +280,7 @@ private fun AiCard() {
     CardBox {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionHead("Claude 연결", if (has && on) "오늘 ${com.adeccokorea.omoki.data.Ai.usedToday()}/${com.adeccokorea.omoki.data.Ai.limit()}번" else if (has) "꺼짐" else "")
-            Text("대화에서 오목이가 못 알아들은 말을 Claude 에게 물어봐요. 할 일·일정 이름과 지금 시각을 같이 보내고, 메모 내용은 보내지 않아요.", style = T.Small)
+            Text("오목이가 못 알아들은 말은 Claude 가 대화하듯 답해요. 앞 대화도 1시간 동안 기억해요. PC 오목이에 넣은 키를 자동으로 받아 와요. 할 일·일정 이름과 지금 시각을 같이 보내고, '메모'를 말할 때만 최근 메모를 보내요.", style = T.Small)
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(C.Paper).padding(horizontal = 12.dp, vertical = 12.dp)) {
                 Box(Modifier.weight(1f)) {
                     if (key.isEmpty()) Text(if (has) "저장됨 · 바꾸려면 새 키 입력" else "API 키 (sk-ant-...)", style = T.Body.copy(color = C.Faint))
@@ -290,7 +290,7 @@ private fun AiCard() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("키 저장", primary = true, modifier = Modifier.weight(1f)) { if (key.isNotBlank()) { Store.setPref("aiKey", key); key = ""; Store.setPref("aiOn", true); ver++ } }
-                if (has) Btn(if (on) "끄기" else "켜기", modifier = Modifier.weight(1f)) { Store.setPref("aiOn", !on); ver++ }
+                if (has) Btn(if (on) "끄기" else "켜기", modifier = Modifier.weight(1f)) { Store.setPref("aiOn", !on); Store.setPref("aiOff", on); ver++ }
                 if (has) Btn("키 지우기", modifier = Modifier.weight(1f)) { Store.setPref("aiKey", ""); ver++ }
             }
             ChoiceRow("하루 최대", listOf(100, 300, 1000).map { "${it}번" to it }, Store.prefInt("aiLimit", 300)) { Store.setPref("aiLimit", it); ver++ }

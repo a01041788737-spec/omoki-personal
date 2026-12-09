@@ -20,10 +20,25 @@ object Sync {
         try {
             err = pushPull(full)
             if (err == null && withCal) err = calendar()
+            if (err == null) aiKey()
         } finally {
             Store.edit { it.copy(syncing = false, syncError = err ?: "", lastSync = if (err == null) System.currentTimeMillis() else it.lastSync) }
         }
         err
+    }
+
+    /** PC 에 넣은 Claude 키를 받아 오기 (키가 없거나, 받은 지 6시간 넘었을 때) */
+    private suspend fun aiKey() {
+        val now = System.currentTimeMillis()
+        if (Ai.key().isNotBlank() && now - Store.prefLong("aiKeyAt", 0L) < 6 * 3600_000L) return
+        try {
+            val r = Api.call("aiget")
+            if (r.ok) {
+                Store.setPref("aiKeyAt", now)
+                val k = r.data.optString("k").trim()
+                if (k.isNotEmpty() && k != Ai.key()) { Store.setPref("aiKey", k); if (!Store.prefBool("aiOff", false)) Store.setPref("aiOn", true) }
+            }
+        } catch (_: Exception) { }
     }
 
     private fun itemFor(st: AppState, c: Char, id: String): Pair<Long, JSONObject>? = when (c) {

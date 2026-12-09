@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.16.0'
+$AppVersion = '3.17.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -84,7 +84,7 @@ $Cfg = @{
     city = '서울'; geoCity = ''; lat = $null; lon = $null; weatherOn = $true
     pcAlert = $true; diskWarnDate = ''; clipHistory = $true; snipPaste = $true; backupAt = ''
     autoUpdate = $true; lastVersion = ''; updateNotes = ''; updateFrom = ''; onboarded = $false
-    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0
+    aiOn = $true; aiLimit = 300; aiDay = ''; aiCount = 0; aiShared = ''
 }
 if (Test-Path $SettingsFile) {
     try {
@@ -1947,7 +1947,7 @@ function Sign-Out {
 function Send-Gas([string]$kind, [hashtable]$params, $ctx) {
     $base = ([string]$Cfg.gasUrl).Trim()
     if (-not $base) { return $false }
-    $qx = 'action=' + $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget')) { $kind } else { 'sync' }) + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
+    $qx = 'action=' + $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget')) { $kind } else { 'sync' }) + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
     if ($params) { foreach ($k in $params.Keys) { $qx += '&' + $k + '=' + [Uri]::EscapeDataString([string]$params[$k]) } }
     $sep = if ($base.Contains('?')) { '&' } else { '?' }
     $Bridge.nextId++
@@ -2044,6 +2044,7 @@ function Check-Bridge {
 }
 
 function Handle-GasResult([string]$kind, $ctx, $r) {
+    if ($kind -eq 'aiset') { if ($r.ok -and $ctx) { $Cfg.aiShared = [string]$ctx.h; Save-Settings }; return }
     $err = $null
     if ($kind -eq 'punch') {
         if (-not $r.ok) { Play-Chirp 'oops'; Show-Bubble ("출근부에 연결하지 못했어요.`n" + [string]$r.error) 8; Start-Alert 30; return }
@@ -2626,7 +2627,7 @@ function Invoke-Api([string]$path, $j) {
         }
         '/api/settings' {
             $msg = $null
-            if ($null -ne $j.aiKey) { try { Set-AiKey ([string]$j.aiKey); $msg = $(if (([string]$j.aiKey).Trim()) { 'Claude API 키를 저장했어요' } else { 'Claude API 키를 지웠어요' }) } catch { Write-Log "AI 키 저장 실패: $_"; return @{ ok = $false; error = '키를 저장하지 못했어요' } } }
+            if ($null -ne $j.aiKey) { try { Set-AiKey ([string]$j.aiKey); Share-AiKey $true; $msg = $(if (([string]$j.aiKey).Trim()) { 'Claude API 키를 저장했어요' } else { 'Claude API 키를 지웠어요' }) } catch { Write-Log "AI 키 저장 실패: $_"; return @{ ok = $false; error = '키를 저장하지 못했어요' } } }
             if ($null -ne $j.aiOn) { $Cfg.aiOn = [bool]$j.aiOn; $msg = $(if ($Cfg.aiOn) { 'Claude 연결을 켰어요' } else { 'Claude 연결을 껐어요' }) }
             if ($null -ne $j.aiLimit) { $Cfg.aiLimit = [Math]::Max(10, [Math]::Min(5000, [int]$j.aiLimit)); $msg = '저장했어요' }
             foreach ($k in @('leadMin','syncMin')) {
@@ -4039,7 +4040,7 @@ $qText.add_TextChanged({ Update-QPreview; $Q.idleAt = (Get-Date).AddSeconds(90);
 # ---------- Claude 연결: 규칙으로 못 알아들은 말을 Claude 가 오목이 명령으로 바꾸거나 직접 답해요 ----------
 # 키는 이 PC 의 이 사용자만 풀 수 있게(DPAPI) %APPDATA%\Omoki\ai.key 에만 저장해요
 $AiKeyFile = Join-Path $DataDir 'ai.key'
-$AI = @{ task = $null; client = $null; text = ''; at = $null; last = '' }
+$AI = @{ task = $null; client = $null; text = ''; at = $null; last = ''; hist = (New-Object System.Collections.ArrayList); histAt = [datetime]::MinValue; shareAt = [datetime]::MinValue }
 function Get-AiKey {
     try {
         if (Test-Path $AiKeyFile) {
@@ -4075,7 +4076,22 @@ function Ai-Context {
         if ($evs.Count) { $ls += '- 오늘·내일 일정:'; foreach ($e in $evs) { $ls += ('  · ' + $e.start.ToString('M/d HH:mm') + ' ' + [string]$e.title) } }
         if ($S.unread -gt 0) { $ls += ('- 안 읽은 메일 {0}통' -f $S.unread) }
     } else { $ls += '- 캘린더·메일: 연결 안 됨' }
+    $wl = ''; try { $wl = Get-WeatherLine $false } catch { }; if ($wl) { $ls += ('- 날씨: ' + $wl) }
+    if ($AI.text -match '메모') {
+        $ms = @($Memos | Select-Object -First 12)
+        if ($ms.Count) { $ls += '- 최근 메모:'; foreach ($m in $ms) { $t0 = ([string]$m.text) -replace '\s+', ' '; $ls += ('  · ' + $t0.Substring(0, [Math]::Min(120, $t0.Length))) } }
+    }
     return ($ls -join "`n")
+}
+# PC 에 넣은 Claude 키를 내 구글 계정(오목이 서버)에 올려 두면 휴대폰이 받아 써요
+function Share-AiKey([bool]$force = $false) {
+    if (-not (Test-GasReady)) { return }
+    $k = Get-AiKey
+    $h = if ($k) { [BitConverter]::ToString([System.Security.Cryptography.MD5]::Create().ComputeHash([System.Text.Encoding]::UTF8.GetBytes($k))).Replace('-', '') } else { 'none' }
+    if (-not $force -and $Cfg.aiShared -eq $h) { return }
+    if (((Get-Date) - $AI.shareAt).TotalMinutes -lt 5 -and -not $force) { return }
+    $AI.shareAt = Get-Date
+    [void](Send-Gas 'aiset' @{ d = (To-B64Url (@{ k = $k } | ConvertTo-Json -Compress)) } @{ h = $h })
 }
 function Start-AiAsk([string]$text) {
     if ($AI.task) { Show-Bubble '앞의 질문을 아직 생각하고 있어요…' 3; return $true }
@@ -4088,8 +4104,11 @@ function Start-AiAsk([string]$text) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Add-Type -AssemblyName System.Net.Http
         if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(30) }
+        if (((Get-Date) - $AI.histAt).TotalMinutes -gt 60) { $AI.hist.Clear() }
+        $AI.text = $text
+        $msgs = @($AI.hist | ForEach-Object { @{ role = $_.role; content = $_.content } }) + @(@{ role = 'user'; content = $text })
         $body = @{ model = [string]$ax.ai.model; max_tokens = 700; system = ([string]$ax.ai.system + "`n`n지금 상황:`n" + (Ai-Context))
-                   messages = @(@{ role = 'user'; content = $text }) } | ConvertTo-Json -Depth 6 -Compress
+                   messages = @($msgs) } | ConvertTo-Json -Depth 6 -Compress
         $req = New-Object System.Net.Http.HttpRequestMessage([System.Net.Http.HttpMethod]::Post, 'https://api.anthropic.com/v1/messages')
         [void]$req.Headers.Add('x-api-key', $key); [void]$req.Headers.Add('anthropic-version', '2023-06-01')
         $req.Content = New-Object System.Net.Http.StringContent($body, [System.Text.Encoding]::UTF8, 'application/json')
@@ -4116,6 +4135,11 @@ function Tick-Ai {
         Write-Log "Claude HTTP $code $($raw.Substring(0, [Math]::Min(300, $raw.Length)))"; Play-Chirp 'oops'; Show-Bubble $msg 7; return
     }
     $txt = ''; try { $o = $raw | ConvertFrom-Json; $txt = (@($o.content | Where-Object { $_.type -eq 'text' }) | ForEach-Object { $_.text }) -join '' } catch { }
+    if ($txt) {
+        [void]$AI.hist.Add(@{ role = 'user'; content = $AI.text }); [void]$AI.hist.Add(@{ role = 'assistant'; content = $txt.Trim() })
+        while ($AI.hist.Count -gt 16) { $AI.hist.RemoveAt(0) }
+        $AI.histAt = Get-Date
+    }
     $j = Get-AiJson $txt
     if (-not $j) { Wake-Up; Show-Bubble $(if ($txt) { $txt.Trim() } else { '음… 잘 모르겠어요.' }) 12; return }
     $cmds = @($j.commands | Where-Object { $_ } | Select-Object -First 6)
@@ -4135,7 +4159,15 @@ function Tick-Ai {
     if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
     if ($cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
     Play-Chirp $(if ($fail) { 'oops' } else { 'happy' }); Wake-Up
-    Show-Bubble $reply.Trim() $(if ($cmds.Count) { 8 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) })
+    $reply = $reply.Trim(); $url = $null
+    # 긴 답은 대화 기록 파일에 남기고, 말풍선을 누르면 전체를 열어 봐요
+    try {
+        $logF = Join-Path $DataDir 'claude_chat.txt'
+        $line = "[$((Get-Date).ToString('yyyy-MM-dd HH:mm'))] 나: $($AI.text)`r`n오목이: $($reply -replace "`n", "`r`n")`r`n`r`n"
+        [System.IO.File]::AppendAllText($logF, $line, (New-Object System.Text.UTF8Encoding($true)))
+        if ($reply.Length -gt 200) { $url = $logF; $reply = $reply.Substring(0, 190).TrimEnd() + "…`n(눌러서 전체 보기)" }
+    } catch { }
+    Show-Bubble $reply $(if ($cmds.Count) { 8 } elseif ($url) { 25 } else { [Math]::Min(25, 6 + [int]($reply.Length / 18)) }) $url
     Start-Alert 30
 }
 
@@ -5323,6 +5355,7 @@ function Show-UpdatedNote {
 function On-Tick {
     $S.tick++
     if ($AI.task) { try { Tick-Ai } catch { $AI.task = $null; Write-Log "Claude 처리 오류: $_" } }
+    if ($S.tick % 600 -eq 7) { try { Share-AiKey } catch { } }
     if ($S.home -or $S.state -eq 'gohome') { Tick-Home } else { Move-Bird; Tick-Home }
 
     if ($bubble.Visible) {

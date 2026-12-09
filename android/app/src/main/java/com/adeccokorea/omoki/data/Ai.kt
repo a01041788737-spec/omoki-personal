@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
 
 /** Claude 연결: 규칙으로 못 알아들은 말을 오목이 명령 문장으로 바꾸거나 직접 답해요. 키는 이 휴대폰 앱 안에만 저장해요 */
 object Ai {
-    class Res(val ok: Boolean, val commands: List<String> = emptyList(), val reply: String = "", val error: String = "")
+    class Res(val ok: Boolean, val commands: List<String> = emptyList(), val reply: String = "", val error: String = "", val raw: String = "")
 
     private val http by lazy { OkHttpClient.Builder().callTimeout(35, TimeUnit.SECONDS).build() }
 
@@ -21,12 +21,12 @@ object Ai {
     fun limit(): Int = Store.prefInt("aiLimit", 300)
     fun usedToday(): Int = if (Store.pref("aiDay") == Kt.todayKey()) Store.prefInt("aiCount", 0) else 0
 
-    suspend fun ask(model: String, system: String, text: String): Res = withContext(Dispatchers.IO) {
+    suspend fun ask(model: String, system: String, messages: JSONArray): Res = withContext(Dispatchers.IO) {
         val day = Kt.todayKey()
         if (Store.pref("aiDay") != day) { Store.setPref("aiDay", day); Store.setPref("aiCount", 0) }
         if (Store.prefInt("aiCount", 0) >= limit()) return@withContext Res(false, error = "오늘 Claude 사용 한도(${limit()}번)를 다 썼어요. 설정에서 늘릴 수 있어요.")
         val body = JSONObject().put("model", model).put("max_tokens", 700).put("system", system)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", text)))
+            .put("messages", messages)
         val req = Request.Builder().url("https://api.anthropic.com/v1/messages")
             .header("x-api-key", key()).header("anthropic-version", "2023-06-01")
             .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType())).build()
@@ -47,11 +47,11 @@ object Ai {
                 val arr = JSONObject(raw).optJSONArray("content") ?: JSONArray()
                 val txt = buildString { for (i in 0 until arr.length()) { val c = arr.optJSONObject(i) ?: continue; if (c.optString("type") == "text") append(c.optString("text")) } }
                 val i1 = txt.indexOf('{'); val i2 = txt.lastIndexOf('}')
-                if (i1 < 0 || i2 <= i1) return@withContext Res(true, reply = txt.trim().ifEmpty { "음… 잘 모르겠어요." })
-                val j = try { JSONObject(txt.substring(i1, i2 + 1)) } catch (e: Exception) { return@withContext Res(true, reply = txt.trim()) }
+                if (i1 < 0 || i2 <= i1) return@withContext Res(true, reply = txt.trim().ifEmpty { "음… 잘 모르겠어요." }, raw = txt)
+                val j = try { JSONObject(txt.substring(i1, i2 + 1)) } catch (e: Exception) { return@withContext Res(true, reply = txt.trim(), raw = txt) }
                 val ca = j.optJSONArray("commands") ?: JSONArray()
                 val cmds = (0 until ca.length()).map { ca.optString(it) }.filter { it.isNotBlank() }.take(6)
-                Res(true, cmds, j.optString("reply"))
+                Res(true, cmds, j.optString("reply"), raw = txt)
             }
         } catch (e: Exception) { Res(false, error = "인터넷 연결을 확인해 주세요.") }
     }

@@ -7,7 +7,7 @@
  *  - 오목이에서 직접 추가한 일정만 기본 캘린더에 새로 만듦 (기존 일정은 수정/삭제하지 않음)
  *  - ?page=admin : 관리자 페이지 (아이디 만들기 · 중지 · 기기 정리)
  *
- * 배포: 웹 앱 / 실행 사용자: 웹 앱에 액세스하는 사용자 / 액세스: 회사(조직) 모든 사용자
+ * 배포: 웹 앱 / 실행 사용자: 웹 앱에 액세스하는 사용자 / 액세스: 나만 (개인용)
  * 처음 한 번: 관리자가 편집기에서 setAdmin 실행
  */
 
@@ -84,6 +84,9 @@ function handle_(p) {
   if (p.action === 'up') return upload_(p);
   if (p.action === 'imgput') return imgPut_(p);
   if (p.action === 'imgget') return imgGet_(p);
+  // Claude API 키를 내 기기끼리 나눠 쓰기 (내 구글 계정의 사용자 속성에만 저장)
+  if (p.action === 'aiset') { const b = typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d); const k = String((b && b.k) || '').trim().slice(0, 300); if (k) US_().setProperty('AIKEY', k); else US_().deleteProperty('AIKEY'); return { ok: true }; }
+  if (p.action === 'aiget') return { ok: true, k: String(US_().getProperty('AIKEY') || '') };
   const r = sync_(); r.user = me_(); r.id = id; r.name = u.name || ''; return r;
 }
 
