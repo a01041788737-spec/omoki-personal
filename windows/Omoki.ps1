@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.20.0'
+$AppVersion = '3.21.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -1977,7 +1977,7 @@ function Get-CalUrl { return ('https://calendar.google.com/calendar/r?authuser='
 function Send-Gas([string]$kind, [hashtable]$params, $ctx, [string]$action = '') {
     $base = ([string]$Cfg.gasUrl).Trim()
     if (-not $base) { return $false }
-    if (-not $action) { $action = $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget', 'evedit', 'draft', 'mailget', 'brain', 'push', 'rename')) { $kind } else { 'sync' }) }
+    if (-not $action) { $action = $(if ($kind -in @('add', 'ping', 'data', 'up', 'imgget', 'aiset', 'aiget', 'evedit', 'draft', 'mailget', 'brain', 'push', 'rename', 'cal')) { $kind } else { 'sync' }) }
     $qx = 'action=' + $action + '&token=' + [Uri]::EscapeDataString((Get-GasToken))
     if ($action -eq 'sync') { $qx += '&box=pc' }
     if ($params) { foreach ($k in $params.Keys) { $qx += '&' + $k + '=' + [Uri]::EscapeDataString([string]$params[$k]) } }
@@ -2079,6 +2079,7 @@ function Handle-GasResult([string]$kind, $ctx, $r) {
     if ($kind -eq 'aiset') { if ($r.ok -and $r.data.stale) { Apply-AiShared $r.data } elseif ($r.ok -and $ctx) { $Cfg.aiShared = [string]$ctx.h; Save-Settings }; return }
     if ($kind -eq 'rename') { if ($r.ok -and $r.data.name) { $Cfg.accountName = [string]$r.data.name; Save-Settings } elseif (-not $r.ok) { Show-Bubble ("이름을 서버에 저장하지 못했어요.`n" + [string]$r.error) 6 }; return }
     if ($kind -eq 'xup') { Body-Next $ctx $r; return }
+    if ($kind -eq 'cal') { Cal-Result $ctx $r; return }
     if ($kind -in @('evedit', 'draft', 'mailget', 'brain', 'push')) { Ai-ActResult $kind $ctx $r; return }
     $err = $null
     if ($kind -eq 'punch') {
@@ -2463,7 +2464,7 @@ function Get-UiState([string]$mode) {
                  error = $(if ($S.syncError) { [string]$S.syncError } else { $null })
                  lastSync = $(if ($S.lastSync) { $S.lastSync.ToString('HH:mm') } else { $null }) }
         settings = (Get-SettingsState)
-        events = $evs; todos = $tds; memos = $mms
+        events = $evs; todos = $tds; memos = $mms; chat = (Get-ChatState); chatRev = $script:ChatRev
         mail = @{ unread = [int]$S.unread; items = $mails }
         adding = [bool]$UI.adding
         uiVer = [string](Get-Item (Join-Path $UiDir 'index.html')).LastWriteTimeUtc.Ticks
@@ -2510,6 +2511,14 @@ function Invoke-Api([string]$path, $j) {
     if ($path -notin @('/api/state', '/api/bridge/wait', '/api/bridge/result', '/api/quickmetrics', '/api/parse')) { Touch-Use }
     switch ($path) {
         '/api/state' { return Get-UiState ([string]$j.mode) }
+        '/api/chat' {
+            switch ([string]$j.op) {
+                'send' { return (Chat-Send ([string]$j.text)) }
+                'clear' { $Chat.Clear(); Save-Chat; return @{ ok = $true; message = '이 PC의 대화 기록을 지웠어요' } }
+            }
+            return @{ ok = $false }
+        }
+        '/api/cal' { return (Get-CalRange ([string]$j.from) ([string]$j.to)) }
         '/api/voice' {
             if ($j.on) {
                 $UI.listening = $true
@@ -3277,7 +3286,7 @@ function Remove-Note([string]$id) {
 # ================= 휴대폰 오목이와 할 일·메모·메모장 맞추기 =================
 # 바뀐 항목만 골라(내용 해시 비교) 서버로 보내고, 다른 기기에서 바뀐 것을 받아 와요. 늦게 바뀐 쪽이 이겨요.
 $DsFile = Join-Path $DataDir 'datasync.json'
-$DS = @{ rev = [long]0; seen = $null; dirty = @{}; padAt = ''; busy = $false; applying = $false; next = (Get-Date).AddSeconds(20); sent = @{}; up = $null; err = ''; clipOut = (New-Object System.Collections.ArrayList); clipSeen = (New-Object System.Collections.ArrayList); clipSent = @() }
+$DS = @{ rev = [long]0; seen = $null; dirty = @{}; padAt = ''; busy = $false; applying = $false; next = (Get-Date).AddSeconds(20); sent = @{}; up = $null; err = ''; clipOut = (New-Object System.Collections.ArrayList); clipSeen = (New-Object System.Collections.ArrayList); clipSent = @(); chatOut = (New-Object System.Collections.ArrayList); chatSent = @() }
 try {
     if (Test-Path $DsFile) {
         $j = [System.IO.File]::ReadAllText($DsFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
@@ -3286,12 +3295,13 @@ try {
         if ($j.dirty) { foreach ($p in $j.dirty.PSObject.Properties) { $DS.dirty[$p.Name] = [long]$p.Value } }
         foreach ($c in @($j.clipOut)) { if ($c -and $c.id) { [void]$DS.clipOut.Add(@{ id = [string]$c.id; text = [string]$c.text; at = [long]$c.at }) } }
         foreach ($c in @($j.clipSeen)) { if ($c) { [void]$DS.clipSeen.Add([string]$c) } }
+        foreach ($c in @($j.chatOut)) { if ($c -and $c.id) { [void]$DS.chatOut.Add(@{ id = [string]$c.id; me = [bool]$c.me; text = [string]$c.text; at = [long]$c.at }) } }
     }
 } catch { Write-Log "동기화 기록 읽기 실패: $_" }
 $script:DsMd5 = [System.Security.Cryptography.MD5]::Create()
 function Save-DS {
     while ($DS.clipSeen.Count -gt 100) { $DS.clipSeen.RemoveAt(0) }
-    try { [System.IO.File]::WriteAllText($DsFile, (ConvertTo-Json -InputObject @{ rev = $DS.rev; seen = $DS.seen; dirty = $DS.dirty; padAt = $DS.padAt; clipOut = @($DS.clipOut); clipSeen = @($DS.clipSeen) } -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Log "동기화 기록 저장 실패: $_" }
+    try { [System.IO.File]::WriteAllText($DsFile, (ConvertTo-Json -InputObject @{ rev = $DS.rev; seen = $DS.seen; dirty = $DS.dirty; padAt = $DS.padAt; clipOut = @($DS.clipOut); clipSeen = @($DS.clipSeen); chatOut = @($DS.chatOut | Select-Object -Last 100) } -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Log "동기화 기록 저장 실패: $_" }
 }
 function Get-DsDevice { return 'pc-' + ([string](Get-GasToken)).Substring(0, 8) }
 function Send-DsClip([string]$tx) { $tx = $tx.Trim(); if (-not $tx) { return $false }; if ($tx.Length -gt 5000) { $tx = $tx.Substring(0, 5000) }; [void]$DS.clipOut.Add(@{ id = [guid]::NewGuid().ToString('N').Substring(0, 16); text = $tx; at = [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) }); Save-DS; $DS.next = Get-Date; return $true }
@@ -3341,6 +3351,8 @@ function Sync-DS {
     }
     $DS.clipSent = @()
     foreach ($c in @($DS.clipOut | Select-Object -First 20)) { [void]$ch.Add([ordered]@{ c = 'c'; id = $c.id; u = $c.at; v = [ordered]@{ text = $c.text; from = (Get-DsDevice); at = [DateTimeOffset]::FromUnixTimeMilliseconds($c.at).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") } }); $DS.clipSent += $c.id }
+    $DS.chatSent = @()
+    foreach ($c in @($DS.chatOut | Select-Object -First 20)) { [void]$ch.Add([ordered]@{ c = 'h'; id = $c.id; u = $c.at; v = [ordered]@{ me = [bool]$c.me; text = $c.text; from = (Get-DsDevice); at = [DateTimeOffset]::FromUnixTimeMilliseconds($c.at).UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'") } }); $DS.chatSent += $c.id }
     $json = ConvertTo-Json -InputObject ([ordered]@{ since = $DS.rev; ch = @($ch) }) -Compress -Depth 5
     $body = To-B64Url $json
     $DS.busy = $true; $DS.sent = $sent; $DS.next = (Get-Date).AddSeconds(20)
@@ -3367,6 +3379,8 @@ function Apply-DS($d) {
     foreach ($k in @($DS.sent.Keys)) { if ($DS.dirty.ContainsKey($k) -and $DS.dirty[$k] -eq $DS.sent[$k]) { $DS.dirty.Remove($k) } }
     $DS.sent = @{}
     if ($DS.clipSent.Count) { foreach ($c in @($DS.clipOut)) { if ($DS.clipSent -contains $c.id) { [void]$DS.clipOut.Remove($c) } }; $DS.clipSent = @() }
+    if ($DS.chatSent.Count) { foreach ($c in @($DS.chatOut)) { if ($DS.chatSent -contains $c.id) { [void]$DS.chatOut.Remove($c) } }; $DS.chatSent = @() }
+    $chatGot = $false
     $items = @($d.items | Where-Object { $_ }); $chT = $false; $chM = $false; $chN = $false; $got = 0; $imgQ = @()
     $DS.applying = $true
     try {
@@ -3389,6 +3403,13 @@ function Apply-DS($d) {
                     Show-Bubble ($(if ([string]$cv.from -like 'android*') { '📱 휴대폰' } else { '💻 다른 PC' }) + "에서 보낸 글을 복사해 뒀어요! (Ctrl+V)`n· " + $tx0) 8
                     Start-Alert 30; Play-Chirp 'mail'
                 }
+                continue
+            }
+            if ($c -eq 'h') {
+                # 휴대폰에서 한 대화 → PC 대화 기록에도
+                if ([int]$x.del -eq 1 -or [string]$x.v.from -eq (Get-DsDevice)) { continue }
+                $has = $false; foreach ($y in $Chat) { if ($y.id -eq $id) { $has = $true; break } }
+                if (-not $has) { $hat = Parse-Iso $x.v.at; [void]$Chat.Add(@{ id = $id; me = [bool]$x.v.me; text = [string]$x.v.text; at = $(if ($hat) { [long]([DateTimeOffset]$hat).ToUnixTimeMilliseconds() } else { Now-Ms }); from = [string]$x.v.from; card = '' }); $chatGot = $true }
                 continue
             }
             if ($DS.dirty.ContainsKey($key) -or $DS.dirty.ContainsKey('-' + $key)) { continue }
@@ -3425,6 +3446,7 @@ function Apply-DS($d) {
                 $chN = $true
             }
         }
+        if ($chatGot) { $sorted = @($Chat | Sort-Object { $_.at }); $Chat.Clear(); foreach ($y in $sorted) { [void]$Chat.Add($y) }; Save-Chat }
         if ($chM) { $sorted = @($Memos | Sort-Object created -Descending); $Memos.Clear(); foreach ($m in $sorted) { [void]$Memos.Add($m) } }
         if ($chT) { Save-Todos }; if ($chM) { Save-Memos }; if ($chN) { Save-Notes }
         foreach ($q in $imgQ) { [void](Send-Gas 'imgget' @{ id = $q.id } $q) }
@@ -3438,6 +3460,107 @@ function Apply-DS($d) {
     $DS.next = (Get-Date).AddSeconds(20)
     if ($DS.dirty.Count -gt 0) { $DS.next = (Get-Date).AddSeconds(1.5) }
 }
+# ---------- 대화 기록 (휴대폰 대화와 이어져요) ----------
+$ChatFile = Join-Path $DataDir 'chat.json'
+$Chat = New-Object System.Collections.ArrayList
+$script:ChatRev = 0
+try {
+    if (Test-Path $ChatFile) {
+        foreach ($c in @([System.IO.File]::ReadAllText($ChatFile, [System.Text.Encoding]::UTF8) | ConvertFrom-Json)) { if ($c -and $c.id) { [void]$Chat.Add(@{ id = [string]$c.id; me = [bool]$c.me; text = [string]$c.text; at = [long]$c.at; from = [string]$c.from; card = [string]$c.card }) } }
+    }
+} catch { Write-Log "대화 기록 읽기 실패: $_" }
+function Save-Chat {
+    while ($Chat.Count -gt 300) { $Chat.RemoveAt(0) }
+    $script:ChatRev++
+    try { [System.IO.File]::WriteAllText($ChatFile, (ConvertTo-Json -InputObject @($Chat) -Depth 3 -Compress), (New-Object System.Text.UTF8Encoding($false))) } catch { Write-Log "대화 기록 저장 실패: $_" }
+}
+function Now-Ms { return [long]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) }
+# 대화에 한 줄 남기기 (+ 휴대폰으로 보내기)
+function Chat-Add([bool]$me, [string]$text, [string]$card = '') {
+    $text = $text.Trim(); if (-not $text) { return }
+    if ($text.Length -gt 4000) { $text = $text.Substring(0, 4000) }
+    $m = @{ id = [guid]::NewGuid().ToString('N').Substring(0, 16); me = $me; text = $text; at = (Now-Ms); from = (Get-DsDevice); card = $card }
+    [void]$Chat.Add($m); Save-Chat
+    [void]$DS.chatOut.Add(@{ id = $m.id; me = $me; text = $text; at = $m.at }); Save-DS
+    $soon = (Get-Date).AddSeconds(2); if ($DS.next -gt $soon) { $DS.next = $soon }
+}
+# Claude 에게 줄 앞 대화 (PC·휴대폰에서 한 대화, 1시간 안, 최근 16개)
+function Chat-History([string]$current) {
+    $lim = (Now-Ms) - 3600 * 1000
+    $xs = @($Chat | Where-Object { $_.at -ge $lim } | Select-Object -Last 17)
+    if ($xs.Count -and $xs[-1].me -and $xs[-1].text -eq $current) { $xs = @($xs | Select-Object -First ($xs.Count - 1)) }
+    $out = New-Object System.Collections.ArrayList
+    foreach ($x in $xs) {
+        $role = if ($x.me) { 'user' } else { 'assistant' }
+        if ($out.Count -eq 0 -and $role -eq 'assistant') { continue }
+        if ($out.Count -and $out[$out.Count - 1].role -eq $role) { $out[$out.Count - 1].content += "`n" + [string]$x.text }
+        else { [void]$out.Add(@{ role = $role; content = [string]$x.text }) }
+    }
+    if ($out.Count -and $out[$out.Count - 1].role -eq 'user') { $out.RemoveAt($out.Count - 1) }   # 답 못 받은 말은 빼요 (지금 말과 겹치지 않게)
+    return @($out)
+}
+# 대화 탭에서 보낸 말 처리
+function Chat-Send([string]$text) {
+    $text = $text.Trim(); if (-not $text) { return @{ ok = $false } }
+    Chat-Add $true $text
+    $a = $null; try { $a = Get-QuickAction $text } catch { }
+    if ($a -and $a.type -ne 'none') {
+        $r = $null
+        try { $r = Run-QuickAction $a $true } catch { Write-Log "대화 실행 오류: $_"; $r = @{ message = '실행하지 못했어요'; fail = $true } }
+        if ($a.type -ne 'ai' -and $r.message) { Chat-Add $false ([string]$r.message) }
+        return @{ ok = $true }
+    }
+    if (Test-AiOn) { if (Start-AiAsk $text) { return @{ ok = $true; ai = $true } } }
+    $p = Parse-When $text; $kind = Guess-Kind $text $p
+    $msg = switch ($kind) { 'memo' { Add-Memo $text } 'event' { if ($p.due -and $p.hasTime) { Add-CalendarEvent $p.title $p.due 60 $false '' } else { Add-Todo $text } } default { Add-Todo $text } }
+    Chat-Add $false ([string]$msg)
+    return @{ ok = $true }
+}
+function Get-ChatState {
+    return @(@($Chat | Select-Object -Last 80) | ForEach-Object {
+        $d = [DateTimeOffset]::FromUnixTimeMilliseconds($_.at).LocalDateTime
+        @{ id = $_.id; me = $_.me; text = $_.text; card = $_.card; time = $(if ($d.Date -eq (Get-Date).Date) { $d.ToString('HH:mm') } else { $d.ToString('M/d HH:mm') }); dev = $(if ([string]$_.from -like 'android*') { 'phone' } else { 'pc' }) } })
+}
+
+# ---------- 달력: 원하는 달의 일정 (서버에서 받아 5분 기억) ----------
+$CalCache = @{}
+function Get-CalRange([string]$fromS, [string]$toS) {
+    $from = [datetime]::ParseExact($fromS, 'yyyy-MM-dd', $Inv); $to = [datetime]::ParseExact($toS, 'yyyy-MM-dd', $Inv)
+    if ($to -le $from -or ($to - $from).TotalDays -gt 62) { return @{ ok = $false } }
+    $key = $fromS + '|' + $toS; $c = $CalCache[$key]; $loading = $false
+    if (-not $c -or ((Get-Date) - $c.at).TotalMinutes -gt 5) {
+        if ((Test-GasReady) -and (-not $c -or -not $c.busy)) {
+            if (-not $c) { $c = @{ at = [datetime]::MinValue; events = $null; busy = $false }; $CalCache[$key] = $c }
+            $c.busy = $true; $c.sentAt = Get-Date
+            [void](Send-GasBody 'cal' @{ from = $from.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'"); to = $to.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") } @{ key = $key })
+        }
+        if ($c -and $c.busy -and ((Get-Date) - $c.sentAt).TotalSeconds -gt 60) { $c.busy = $false }
+        $loading = [bool]($c -and $c.busy)
+    }
+    $src = if ($c -and $null -ne $c.events) { $c.events } else { @($S.events) }
+    $now = Get-Date
+    $evs = @($src | Where-Object { $_ -and $_.start -lt $to -and $_.end -gt $from } | Sort-Object start | ForEach-Object {
+        $e = $_
+        $days = @(); $d = $e.start.Date; $last = $(if ($e.allDay) { $e.end.Date.AddDays(-1) } else { $e.end.AddSeconds(-1).Date }); if ($last -lt $d) { $last = $d }
+        while ($d -le $last -and $days.Count -lt 40) { if ($d -ge $from -and $d -lt $to) { $days += $d.ToString('yyyy-MM-dd', $Inv) }; $d = $d.AddDays(1) }
+        @{ id = $e.id; title = $e.title; location = $e.location; allDay = [bool]$e.allDay; days = $days; time = $e.start.ToString('HH:mm'); endTime = $e.end.ToString('HH:mm'); past = [bool]($e.end -lt $now) } })
+    $tds = @($Todos | Where-Object { $_.due -and $_.due -ge $from -and $_.due -lt $to } | ForEach-Object { @{ id = $_.id; title = $_.title; day = $_.due.ToString('yyyy-MM-dd', $Inv); time = $(if ($_.hasTime) { $_.due.ToString('HH:mm') } else { '' }); done = [bool]$_.done } })
+    return @{ ok = $true; events = $evs; todos = $tds; loading = $loading }
+}
+function Cal-Result($ctx, $r) {
+    $c = $CalCache[[string]$ctx.key]; if (-not $c) { return }
+    $c.busy = $false
+    if (-not $r.ok) { Write-Log "달력 받기 실패: $($r.error)"; return }
+    $list = New-Object System.Collections.ArrayList
+    foreach ($e in @($r.data.events)) {
+        if (-not $e) { continue }
+        if ($e.allDay) { $st = [datetime]::ParseExact([string]$e.date, 'yyyy-MM-dd', $Inv); $en = if ($e.endDate) { [datetime]::ParseExact([string]$e.endDate, 'yyyy-MM-dd', $Inv) } else { $st.AddDays(1) } }
+        else { $st = Parse-Iso $e.start; $en = Parse-Iso $e.end }
+        [void]$list.Add([pscustomobject]@{ id = [string]$e.id; title = [string]$e.title; start = $st; end = $en; allDay = [bool]$e.allDay; location = [string]$e.location })
+    }
+    $c.events = @($list); $c.at = Get-Date
+}
+
 function Remove-NoteSilent([string]$id) {
     $fx = $script:NoteForms[$id]
     if ($fx) { try { $fx.Hide(); $fx.Dispose() } catch { }; $script:NoteForms.Remove($id) }
@@ -4193,12 +4316,12 @@ function Start-AiAsk([string]$text, [hashtable]$opt) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
         Add-Type -AssemblyName System.Net.Http
         if (-not $AI.client) { $AI.client = New-Object System.Net.Http.HttpClient; $AI.client.Timeout = [TimeSpan]::FromSeconds(45) }
-        if (((Get-Date) - $AI.histAt).TotalMinutes -gt 60) { $AI.hist.Clear() }
         $AI.text = $text
         $AI.follow = $opt.follow
+        if (-not $opt.follow) { $lastMe = @($Chat | Where-Object { $_.me } | Select-Object -Last 1); if (-not $lastMe -or $lastMe[0].text -ne $text -or ((Now-Ms) - [long]$lastMe[0].at) -gt 15000) { Chat-Add $true $text } }
         $ask = if ($opt.prompt) { [string]$opt.prompt } else { $text }
         $AI.ask = $ask
-        $msgs = @($AI.hist | ForEach-Object { @{ role = $_.role; content = $_.content } })
+        $msgs = @(Chat-History $text)
         if ($opt.follow) { $msgs += @(@{ role = 'user'; content = [string]$opt.follow.q }, @{ role = 'assistant'; content = [string]$opt.follow.a }, @{ role = 'user'; content = $ask }) }
         else { $msgs += @(@{ role = 'user'; content = $ask }) }
         $ctx = $(if ($opt.follow -and $opt.follow.ctx) { [string]$opt.follow.ctx } else { Ai-Context $opt.flags })
@@ -4265,6 +4388,7 @@ function Tick-Ai {
 # 답을 말풍선으로 (긴 답은 대화 기록 파일에 남기고, 말풍선을 누르면 전체 보기)
 function Ai-Say([string]$reply, [bool]$acted, [string]$url = $null, [int]$secs = 0) {
     $reply = $reply.Trim(); if (-not $reply) { $reply = '했어요!' }
+    Chat-Add $false ('✨ ' + $reply) $(if ($url -eq 'omoki:ok') { '{"type":"choice","options":[{"label":"네, 해 주세요","cmd":"응"},{"label":"취소","cmd":"아니"}]}' } else { '' })
     try {
         $logF = Join-Path $DataDir 'claude_chat.txt'
         $line = "[$((Get-Date).ToString('yyyy-MM-dd HH:mm'))] 나: $($AI.text)`r`n오목이: $($reply -replace "`n", "`r`n")`r`n`r`n"
@@ -4295,7 +4419,7 @@ function Ai-YesNo([string]$t) {
 function Ai-Confirm([bool]$yes) {
     $p = $AI.pending; $AI.pending = $null
     if (-not $p -or ((Get-Date) - $AI.pendingAt).TotalMinutes -gt 10) { Show-Bubble '실행할 제안이 없어요. (10분이 지나면 사라져요)' 4; return @{ message = '실행할 제안이 없어요'; fail = $true } }
-    if (-not $yes) { Play-Chirp 'happy'; Show-Bubble '알겠어요, 하지 않을게요.' 3; return @{ message = '취소했어요'; hide = $true } }
+    if (-not $yes) { Play-Chirp 'happy'; Show-Bubble '알겠어요, 하지 않을게요.' 3; return @{ message = '알겠어요, 하지 않을게요.'; hide = $true } }
     $p.reply = ''
     Ai-RunPlan $p
     return @{ message = '실행했어요'; hide = $true }

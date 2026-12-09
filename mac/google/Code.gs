@@ -357,6 +357,7 @@ function cleanItem_(c, v) {
     rep: clip_(v.rep, 40), remind: !!v.remind, created: iso_(v.created) || new Date().toISOString() };
   if (c === 'm') return { text: clip_(v.text, 5000), created: iso_(v.created) || new Date().toISOString(), img: (typeof v.img === 'string' && /^c:[A-Za-z0-9_-]{6,40}$/.test(v.img)) ? v.img : !!v.img };
   if (c === 'c') return { text: clip_(v.text, 5000), from: clip_(v.from, 40), at: iso_(v.at) || new Date().toISOString() };
+  if (c === 'h') return { me: !!v.me, text: clip_(v.text, 4000), at: iso_(v.at) || new Date().toISOString(), from: clip_(v.from, 40), card: clip_(v.card, 2000) };
   return { text: clip_(v.text, 20000), updated: iso_(v.updated) || new Date().toISOString() };
 }
 function data_(body) {
@@ -375,7 +376,7 @@ function data_(body) {
     const ch = Array.isArray(body.ch) ? body.ch.slice(0, 500) : [];
     const applied = [];
     ch.forEach(function (x) {
-      if (!x || !/^[tmnc]$/.test(x.c) || !/^[A-Za-z0-9_.-]{1,64}$/.test(String(x.id || ''))) return;
+      if (!x || !/^[tmnch]$/.test(x.c) || !/^[A-Za-z0-9_.-]{1,64}$/.test(String(x.id || ''))) return;
       const key = x.c + ':' + x.id, cur = dRead_(all, key);
       const u = +x.u || Date.now();
       if (cur && cur.u > u) return;                       // 서버 쪽이 더 최근
@@ -389,8 +390,9 @@ function data_(body) {
     let newPurge = purged;
     const lim = Date.now() - DATA_TOMB_DAYS * 86400000;
     Object.keys(all).forEach(function (k) {
-      if (!/^[tmnc]:[^#]+$/.test(k) || set[k]) return;
+      if (!/^[tmnch]:[^#]+$/.test(k) || set[k]) return;
       const r = dRead_(all, k);
+      if (r && !r.d && k.charAt(0) === 'h' && r.u < Date.now() - 7 * 86400000) { del.push(k); if (all[k].charAt(0) === '~') for (let i = 0; i < +all[k].slice(1); i++) del.push(k + '#' + i); return; }   // 대화는 7일만
       if (r && !r.d && k.charAt(0) === 'c' && r.u < Date.now() - 86400000) { del.push(k); if (all[k].charAt(0) === '~') for (let i = 0; i < +all[k].slice(1); i++) del.push(k + '#' + i); return; }   // 보낸 글은 하루만
       if (r && r.d && r.u < lim) { del.push(k); if (all[k].charAt(0) === '~') for (let i = 0; i < +all[k].slice(1); i++) del.push(k + '#' + i); newPurge = Math.max(newPurge, r.r); }
     });
@@ -405,7 +407,7 @@ function data_(body) {
     del.forEach(function (k) { if (!set[k]) delete merged[k]; });
     const items = [];
     Object.keys(merged).forEach(function (k) {
-      if (!/^[tmnc]:[^#]+$/.test(k)) return;
+      if (!/^[tmnch]:[^#]+$/.test(k)) return;
       const r = dRead_(merged, k); if (!r) return;
       if (!full && r.r <= since) return;
       if (full && r.d) return;
@@ -461,7 +463,7 @@ function addEvent_(p) {
 }
 
 // ---------------- Claude 비서가 시키는 일 (일정 고치기·지우기, 메일 읽기·답장 초안, 기억, 기기끼리 보내기) ----------------
-const BODY_ACTS = ['evedit', 'draft', 'mailget', 'brain', 'push', 'box'];
+const BODY_ACTS = ['evedit', 'draft', 'mailget', 'brain', 'push', 'box', 'cal'];
 function bodyAct_(a, b) {
   b = b || {};
   if (a === 'evedit') return evEdit_(b);
@@ -469,6 +471,7 @@ function bodyAct_(a, b) {
   if (a === 'mailget') return mailGet_(b);
   if (a === 'brain') return brain_(b);
   if (a === 'push') return push_(b);
+  if (a === 'cal') return calRange_(b);
   if (a === 'box') return { ok: true, inbox: popBox_(String(b.to || 'phone')), brain: brainList_() };
   return { ok: false, error: '모르는 요청이에요.' };
 }
@@ -542,4 +545,20 @@ function push_(b) {
   if (!it.text && !it.url) return { ok: false, error: '보낼 내용이 없어요.' };
   withLock_(function () { const k = 'BOX_' + to; let l = []; try { l = JSON.parse(US_().getProperty(k) || '[]'); } catch (e) { } l.push(it); while (l.length > 20) l.shift(); US_().setProperty(k, JSON.stringify(l)); });
   return { ok: true, to: to };
+}
+
+// 달력: 원하는 기간의 일정 (최대 62일)
+function calRange_(b) {
+  const from = new Date(b.from), to = new Date(b.to);
+  if (isNaN(from.getTime()) || isNaN(to.getTime()) || to <= from) return { ok: false, error: '기간이 잘못됐어요.' };
+  if (to.getTime() - from.getTime() > 62 * 86400000) return { ok: false, error: '한 번에 두 달까지만 볼 수 있어요.' };
+  const cal = CalendarApp.getDefaultCalendar(), tz = cal.getTimeZone();
+  const events = cal.getEvents(from, to).slice(0, 400)
+    .filter(function (ev) { return ev.getMyStatus() !== CalendarApp.GuestStatus.NO; })
+    .map(function (ev) {
+      const allDay = ev.isAllDayEvent();
+      return { id: ev.getId(), title: ev.getTitle() || '(제목 없음)', start: ev.getStartTime().toISOString(), end: ev.getEndTime().toISOString(), allDay: allDay,
+        date: allDay ? Utilities.formatDate(ev.getAllDayStartDate(), tz, 'yyyy-MM-dd') : '', endDate: allDay ? Utilities.formatDate(ev.getAllDayEndDate(), tz, 'yyyy-MM-dd') : '', location: ev.getLocation() || '' };
+    });
+  return { ok: true, from: from.toISOString(), to: to.toISOString(), events: events };
 }

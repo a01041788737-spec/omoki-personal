@@ -268,8 +268,6 @@ class Assistant(private val ctx: Context) {
         }
         return sb.toString()
     }
-    private val aiHist = ArrayList<Pair<String, String>>()
-    private var aiHistAt = 0L
     private class Plan(val text: String, val cmds: List<String>, val acts: List<JSONObject>, val reply: String, val ev: Map<String, com.adeccokorea.omoki.data.CalEvent>, val mail: Map<String, com.adeccokorea.omoki.data.Mail>)
     private var pending: Plan? = null; private var pendingAt = 0L
     private fun yesNo(t0: String): Int {
@@ -311,9 +309,16 @@ class Assistant(private val ctx: Context) {
     }
     private suspend fun askClaude(t: String, prompt: String = t, f: Flags = Flags(), big: Boolean = false, follow: Triple<String, String, String>? = null): Reply {
         val now = System.currentTimeMillis()
-        if (now - aiHistAt > 3600_000L) aiHist.clear()
         val msgs = JSONArray()
-        for ((role, c) in aiHist) msgs.put(JSONObject().put("role", role).put("content", c))
+        // 앞 대화: PC·휴대폰에서 한 대화 (1시간 안, 최근 16개). 답 못 받은 마지막 말은 빼요
+        val hist = ArrayList<Pair<String, String>>()
+        Store.s.chat.filter { now - it.at < 3600_000L && it.card?.optString("type") != "todo" }.takeLast(17).forEach { m ->
+            val role = if (m.me) "user" else "assistant"
+            if (hist.isEmpty() && role == "assistant") return@forEach
+            if (hist.isNotEmpty() && hist.last().first == role) hist[hist.size - 1] = role to (hist.last().second + "\n" + m.text) else hist.add(role to m.text)
+        }
+        if (hist.isNotEmpty() && hist.last().first == "user") hist.removeAt(hist.size - 1)
+        for ((role, c) in hist) msgs.put(JSONObject().put("role", role).put("content", c))
         val ctxS: String
         if (follow != null) {
             msgs.put(JSONObject().put("role", "user").put("content", follow.first)).put(JSONObject().put("role", "assistant").put("content", follow.second)).put(JSONObject().put("role", "user").put("content", prompt))
@@ -337,7 +342,6 @@ class Assistant(private val ctx: Context) {
                 return askClaude(t, sb.toString(), f, true, Triple(prompt, r.raw.trim(), ctxS))
             }
         }
-        if (r.raw.isNotBlank()) { aiHist.add("user" to (follow?.first ?: prompt)); aiHist.add("assistant" to r.raw.trim()); while (aiHist.size > 16) aiHist.removeAt(0); aiHistAt = now }
         val plan = Plan(t, r.commands, r.acts, r.reply.trim(), HashMap(evMap), HashMap(mailMap))
         if (plan.cmds.isEmpty() && plan.acts.isEmpty()) return Reply("✨ " + plan.reply.ifEmpty { "음… 잘 모르겠어요." })
         val risky = plan.acts.filter { it.optString("t") in listOf("event_edit", "event_del") }

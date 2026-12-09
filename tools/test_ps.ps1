@@ -168,6 +168,31 @@ $r = Ai-RunAct ([pscustomobject]@{ t = 'event_del'; e = 'e9' }) $plan; Check '�
 # 확인 받기
 $AI.pending = @{ text = 't'; cmds = @(); acts = @(); reply = ''; evMap = @{}; mailMap = @{} }; $AI.pendingAt = Get-Date
 $a = Get-QuickAction '응'; Check '대기 중 응 → 실행' ($a.type -eq 'aiok')
-$r = Run-QuickAction (Get-QuickAction '아니') ; Check '아니 → 취소' ($r.message -eq '취소했어요' -and -not $AI.pending)
+$r = Run-QuickAction (Get-QuickAction '아니') ; Check '아니 → 취소' ($r.message -match '하지 않을게요' -and -not $AI.pending)
+
+"[대화·달력]"
+$want2 = @('ChatFile', 'CalCache')
+$Chat = New-Object System.Collections.ArrayList; $script:ChatRev = 0; $ChatFile = Join-Path $tmp 'chat.json'; $CalCache = @{}
+$DS.chatOut = New-Object System.Collections.ArrayList; $DS.chatSent = @()
+Chat-Add $true '내일 회의 몇 시야'; Chat-Add $false '✨ 3시예요'; Chat-Add $true '그거 4시로 옮겨줘'
+$h = @(Chat-History '그거 4시로 옮겨줘')
+Check '앞 대화' ($h.Count -eq 2 -and $h[0].role -eq 'user' -and $h[1].role -eq 'assistant') ($h | ConvertTo-Json -Compress)
+Check '보낼 대화' ($DS.chatOut.Count -eq 3)
+$script:Sent.Clear(); $DS.busy = $false; Sync-DS
+$d = $script:Sent[0].p.d; if (-not $d) { $d = '' }
+Check '대화 보내기' ($script:Sent[0].kind -in @('data', 'up'))
+$now = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'")
+$reply = ('{"ok":true,"rev":40,"items":[{"c":"h","id":"ph1","u":1,"r":40,"v":{"me":true,"text":"폰에서 한 말","from":"android-xy","at":"' + $now + '"}}]}') | ConvertFrom-Json
+DS-Result 'data' $null @{ ok = $true; data = $reply }
+Check '휴대폰 대화 받기' (@($Chat | Where-Object { $_.id -eq 'ph1' }).Count -eq 1 -and $DS.chatOut.Count -eq 0) "$($Chat.Count) out=$($DS.chatOut.Count)"
+$cs = @(Get-ChatState); Check '대화 상태' ($cs[-1].dev -eq 'phone')
+$S.events = @([pscustomobject]@{ id = 'a'; title = '종일 워크숍'; start = (Get-Date).Date; end = (Get-Date).Date.AddDays(2); allDay = $true; location = '' })
+$f = (Get-Date).Date.AddDays(-3).ToString('yyyy-MM-dd'); $t2 = (Get-Date).Date.AddDays(10).ToString('yyyy-MM-dd')
+$cr = Get-CalRange $f $t2
+Check '달력 요청' ($cr.ok -and $cr.loading -and @($script:Sent | Where-Object { $_.kind -eq 'cal' }).Count -ge 1) ($script:Sent | % { $_.kind })
+Check '종일 이틀 표시' ($cr.events[0].days.Count -eq 2) ($cr.events[0].days -join ',')
+$cx = ($script:Sent | Where-Object { $_.kind -eq 'cal' } | Select-Object -First 1).ctx
+Cal-Result $cx @{ ok = $true; data = ('{"events":[{"id":"z","title":"다음 달 회의","start":"2027-01-05T01:00:00.000Z","end":"2027-01-05T02:00:00.000Z","allDay":false,"location":""}]}' | ConvertFrom-Json) }
+Check '달력 받은 것 기억' ($CalCache[$cx.key].events.Count -eq 1 -and -not $CalCache[$cx.key].busy)
 Remove-Item $tmp -Recurse -Force
 if ($fail) { "실패 $fail 개"; exit 1 } else { "모두 통과" }

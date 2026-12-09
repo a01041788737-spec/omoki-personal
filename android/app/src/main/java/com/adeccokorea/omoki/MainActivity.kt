@@ -152,6 +152,7 @@ private fun Root(vm: AppVm) {
                 transitionSpec = { (fadeIn(tween(200)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120)) }) { tab ->
                 when (tab) {
                     "chat" -> ChatScreen(st, vm)
+                    "cal" -> CalendarScreen(st, vm)
                     "tasks" -> TasksScreen(st, vm)
                     "settings" -> SettingsScreen(st, vm)
                     else -> TodayScreen(st, vm)
@@ -175,7 +176,7 @@ private fun Root(vm: AppVm) {
 
 @Composable
 private fun NavBar(cur: String, onPick: (String) -> Unit) {
-    val items = listOf(Triple("today", "오늘", Icons.Rounded.WbSunny), Triple("chat", "대화", Icons.Rounded.ChatBubble), Triple("tasks", "할 일·메모", Icons.Rounded.CheckCircle), Triple("settings", "설정", Icons.Rounded.Settings))
+    val items = listOf(Triple("today", "오늘", Icons.Rounded.WbSunny), Triple("cal", "캘린더", Icons.Rounded.CalendarMonth), Triple("chat", "대화", Icons.Rounded.ChatBubble), Triple("tasks", "할 일·메모", Icons.Rounded.CheckCircle), Triple("settings", "설정", Icons.Rounded.Settings))
     Column(Modifier.fillMaxWidth().background(Color(0xFFFBFAF7))) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.Line))
         Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp)) {

@@ -1,11 +1,11 @@
 {
- "version": "3.20.0",
- "notes": "안 읽은 메일을 누르면 그 메일로 바로 열기 (내 구글 계정으로) · 내 이름 바꾸기 (PC·휴대폰 같이) · Claude 키 PC·휴대폰 바로 맞추기 (휴대폰은 자동 연결, 상태만 표시) · 휴대폰 새로고침 빠르게",
+ "version": "3.21.0",
+ "notes": "캘린더 탭(월간·주간 달력, 일정+마감 할 일) · PC 대화 탭 · PC·휴대폰 대화 이어쓰기 (Claude도 앞 대화를 같이 기억)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "22d041335798ed0a20d00afa870343f256eebe82d1ed501d6f002382bdc827e9"
+    "sha256": "67b94d481f4aab0442abf78f743fbc9b82249606ff13d698e4f0ba625dd67827"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "d991102e18827b5ac2a57ca4860ec0aa424418fdb123992082040696e5e0b653"
+    "sha256": "6beb01db42df6450303c891c83c5334e7093c17726fd79498b56dfc6f8ee805f"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -181,12 +181,12 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
+    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
    }
   ]
  },
  "mac": {
-  "version": "3.20.0",
+  "version": "3.21.0",
   "shell": 11,
   "res": [
    {
@@ -335,7 +335,7 @@
    },
    {
     "path": "ui/index.html",
-    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
+    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
    },
    {
     "path": "webapp_url.txt",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "402b76f1cf3beb2ea2aa062ba54cd1fd4c6a9e514b9346df942bbb3a3ab04a0c"
+    "sha256": "6ed25779fb19fdab1aa720b59c911750e3c4c9208e0496bb72e2605302947616"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "d991102e18827b5ac2a57ca4860ec0aa424418fdb123992082040696e5e0b653"
+    "sha256": "6beb01db42df6450303c891c83c5334e7093c17726fd79498b56dfc6f8ee805f"
    },
    {
     "path": "install.command",
@@ -553,7 +553,7 @@
    },
    {
     "path": "res/ui/index.html",
-    "sha256": "b8bb644514bd7f03cde4bca013fbb8a6a4ecc97cb330526132a8bb8721e48265"
+    "sha256": "d4c0f1ac662b7e7359d64b8e6a2191f5f998276a21c8c6fb39b1eb4b78103854"
    },
    {
     "path": "res/webapp_url.txt",

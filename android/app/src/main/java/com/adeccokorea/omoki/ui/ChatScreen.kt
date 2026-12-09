@@ -63,6 +63,7 @@ private val Suggest = listOf("브리핑해줘", "오늘 일정 뭐야", "할 일
 fun ChatScreen(st: AppState, vm: AppVm) {
     val act = LocalContext.current as? Activity
     var input by remember { mutableStateOf("") }
+    LaunchedEffect(vm.prefill) { vm.prefill?.let { input = it; vm.prefill = null } }
     val list = rememberLazyListState()
     val msgs = st.chat
     LaunchedEffect(msgs.size, vm.thinking) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size + 1) }

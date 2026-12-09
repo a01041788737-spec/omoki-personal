@@ -36,6 +36,7 @@ class AppVm(app: android.app.Application) : androidx.lifecycle.AndroidViewModel(
     var mood by mutableStateOf("")
     var openNote by mutableStateOf<String?>(null)
     var toast by mutableStateOf<String?>(null)
+    var prefill by mutableStateOf<String?>(null)   // 대화 입력칸에 미리 넣을 글
     var weather by mutableStateOf(Weather.cur)
 
     fun refresh(full: Boolean = false) {

@@ -146,7 +146,21 @@ object Store {
         st.copy(todos = todos0.map { if (it.id in ct) it.copy(u = now) else it }, memos = memos0.map { if (it.id in cm) it.copy(u = now) else it },
             notes = notes0.map { if (it.id in cn) it.copy(u = now) else it }, dirty = d)
     }
-    fun addChat(m: ChatMsg) = edit { st -> st.copy(chat = (st.chat + m).takeLast(300)) }
+    fun addChat(m: ChatMsg) { edit { st -> st.copy(chat = (st.chat + m).takeLast(300)) }; queueChat(m) }
+    /** 다른 기기(PC)에서 한 대화 받기 */
+    fun addChatRemote(ms: List<ChatMsg>) = edit { st -> val have = st.chat.map { it.id }.toHashSet(); st.copy(chat = (st.chat + ms.filter { it.id !in have }).sortedBy { it.at }.takeLast(300)) }
+    // ---------- PC로 보낼 대화 (보내면 지움) ----------
+    @Synchronized fun queueChat(m: ChatMsg) {
+        val a = prefs.optJSONArray("chatOut") ?: org.json.JSONArray()
+        a.put(JSONObject().put("id", m.id).put("me", m.me).put("text", m.text.take(4000)).put("at", m.at))
+        while (a.length() > 100) a.remove(0)
+        prefs.put("chatOut", a); savePrefs()
+    }
+    @Synchronized fun chatOut(): List<JSONObject> = prefs.optJSONArray("chatOut").mapObjects { it }
+    @Synchronized fun chatSent(ids: Set<String>) {
+        val a = org.json.JSONArray(); chatOut().filter { it.optString("id") !in ids }.forEach { a.put(it) }
+        prefs.put("chatOut", a); savePrefs()
+    }
     fun clearChat() = edit { st -> st.copy(chat = emptyList()) }
 
     fun signOut() = edit { AppState() }

@@ -84,6 +84,9 @@ object Sync {
         // PC로 보낼 글
         val clips = Store.clipOut()
         clips.forEach { c -> ch.put(JSONObject().put("c", "c").put("id", c.optString("id")).put("u", c.optLong("at")).put("v", JSONObject().put("text", c.optString("text")).put("from", deviceId).put("at", java.time.Instant.ofEpochMilli(c.optLong("at")).toString()))) }
+        // PC와 이어지는 대화
+        val chats = Store.chatOut().take(20)
+        chats.forEach { c -> ch.put(JSONObject().put("c", "h").put("id", c.optString("id")).put("u", c.optLong("at")).put("v", JSONObject().put("me", c.optBoolean("me")).put("text", c.optString("text")).put("from", deviceId).put("at", java.time.Instant.ofEpochMilli(c.optLong("at")).toString()))) }
         val body = JSONObject().put("since", if (full) 0 else st.rev).put("ch", ch)
         val r = Api.call("data", JSONObject().put("body", body))
         if (!r.ok) return handleErr(r)
@@ -91,7 +94,17 @@ object Sync {
         if (shareSoon) try { shareAi() } catch (_: Exception) { }
         r.data.optString("name").takeIf { it.isNotBlank() && it != Store.s.account.name }?.let { nm -> Store.edit { it.copy(account = it.account.copy(name = nm)) } }
         if (clips.isNotEmpty()) Store.clipSent(clips.map { it.optString("id") }.toSet())
+        if (chats.isNotEmpty()) Store.chatSent(chats.map { it.optString("id") }.toSet())
         val items = r.data.optJSONArray("items") ?: JSONArray()
+        val inChat = ArrayList<ChatMsg>()
+        for (i in 0 until items.length()) {
+            val o = items.optJSONObject(i) ?: continue
+            if (o.optString("c") != "h" || o.optInt("del") == 1) continue
+            val v = o.optJSONObject("v") ?: continue
+            if (v.optString("from") == deviceId) continue
+            inChat.add(ChatMsg(o.optString("id"), v.optBoolean("me"), v.optString("text"), msOf(v.opt("at")) ?: System.currentTimeMillis()))
+        }
+        if (inChat.isNotEmpty()) Store.addChatRemote(inChat)
         // 다른 기기에서 보낸 글 (1시간 안의 새 것만)
         val seenClips = Store.pref("seenClips").split(",").filter { it.isNotBlank() }.toMutableList()
         for (i in 0 until items.length()) {
