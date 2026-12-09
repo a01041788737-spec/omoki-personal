@@ -1,11 +1,11 @@
 {
  "version": "3.27.0",
- "notes": "빠른 입력에서도 카드(시간 고르기·버튼) 바로 쓰기 · 시간까지 말한 일정은 묻지 않고 바로 넣기 · Claude가 대답만 하고 못 한 일은 '못 했어요'로 알려 주기 · '오목이 들어가'로 화면 위 오목이 30분 쉬기",
+ "notes": "빠른 입력에서도 카드(시간 고르기·버튼) 바로 쓰기 · 시간까지 말한 일정은 묻지 않고 바로 넣기 · Claude가 대답만 하고 못 한 일은 알려 주기 · 브리핑처럼 바꾼 게 없으면 '되돌리려면' 안내 빼기 · AI를 Sonnet으로 · '오목이 들어가'로 화면 위 오목이 30분 쉬기",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "b25800b12f5b55fff0ec62092bab3b9f10f22127458a67d0bcd88fd674942f8d"
+    "sha256": "60d83954e481fd7b1863c3f4167b2ee5cb1ba2d93af14b8e41b7fa771528eaf9"
    },
    {
     "path": "README.txt",
@@ -177,7 +177,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "1351d4e325914ff1087af30c75c7b275d63b5e88f4c96e979c0c2dd65d7b3c40"
+    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
    },
    {
     "path": "ui/index.html",
@@ -331,7 +331,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "1351d4e325914ff1087af30c75c7b275d63b5e88f4c96e979c0c2dd65d7b3c40"
+    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
    },
    {
     "path": "ui/index.html",
@@ -549,7 +549,7 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "1351d4e325914ff1087af30c75c7b275d63b5e88f4c96e979c0c2dd65d7b3c40"
+    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
    },
    {
     "path": "res/ui/index.html",

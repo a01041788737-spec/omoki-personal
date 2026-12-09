@@ -166,6 +166,8 @@ class Assistant(private val ctx: Context) {
 
     // ---------- 대화를 더 잘 알아듣기: 말투 다듬기 · 앞 대화 이어받기 · 여러 요청 · '혹시 이거요?' ----------
     private var lastTodo = ""; private var lastAt = 0L; private var lastAct: Match? = null
+    // 브리핑·조회처럼 아무것도 안 바꿨으면 '되돌리려면' 안내를 붙이지 않아요
+    private fun changed(): Boolean { val p = snap ?: return false; return p.events.isNotEmpty() || p.todos !== Store.s.todos || p.memos !== Store.s.memos || p.notes !== Store.s.notes }
     class Snap(val at: Long, val label: String, val todos: List<Todo>, val memos: List<Memo>, val notes: List<Note>, val events: MutableList<String> = mutableListOf())
     private var snap: Snap?
         get() = Shared.snap
@@ -427,7 +429,7 @@ class Assistant(private val ctx: Context) {
                 }
             } catch (e: Exception) { fail++ }
         }
-        val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (plan.cmds.isNotEmpty()) "\n되돌리려면 '방금 거 취소해줘'" else "")
+        val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (changed()) "\n되돌리려면 '방금 거 취소해줘'" else "")
         return Reply(("✨ " + plan.reply + tail).trim(), card = card, effect = eff, mood = if (fail > 0) "oops" else "happy")
     }
     private fun isoOf(s: String): String? = try {
@@ -687,7 +689,7 @@ class Assistant(private val ctx: Context) {
             "lock" -> return Reply("화면 잠그기는 PC 오목이에서 돼요.")
             "vol" -> return Reply(when (a.id) { "volup" -> "소리를 키웠어요 🔊"; "voldown" -> "소리를 줄였어요 🔉"; else -> "음소거했어요 🔇" },
                 effect = Effect.Volume(when (a.id) { "volup" -> 1; "voldown" -> -1; else -> 0 }))
-            "home" -> { if (com.adeccokorea.omoki.pet.PetService.cur != null) { com.adeccokorea.omoki.pet.PetService.hide(30); return Reply("30분 동안 둥지에서 쉬고 올게요. 길게 누른 메뉴나 알림에서 다시 부를 수 있어요!") }; return Reply(listOf("저는 둥지에서 쉬고 있을게요. 부르면 바로 나와요!", "잘 자요~ 아니 잘 쉬어요! 삐요").random())
+            "home" -> { if (com.adeccokorea.omoki.pet.PetService.cur != null) { com.adeccokorea.omoki.pet.PetService.hide(30); return Reply("30분 동안 둥지에서 쉬고 올게요. 길게 누른 메뉴나 알림에서 다시 부를 수 있어요!") }; return Reply(listOf("저는 둥지에서 쉬고 있을게요. 부르면 바로 나와요!", "잘 자요~ 아니 잘 쉬어요! 삐요").random()) }
             "wake" -> return Reply("부르셨어요? 삐요!", mood = "happy")
             "widget" -> return Reply("휴대폰에서는 홈 화면을 길게 눌러 '위젯'에서 오목이를 골라 주세요! 할 일·일정·메모장 위젯이 있어요.")
             "tab" -> return Reply("열어 드릴게요!", effect = Effect.Tab(when (a.id) { "tab_todo" -> "tasks"; "tab_memo" -> "memos"; "tab_set" -> "settings"; "tab_event", "tab_log" -> "cal"; else -> "today" }))

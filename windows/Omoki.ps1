@@ -4511,7 +4511,9 @@ function Ai-RunPlan($plan) {
     }
     if ($notes.Count) { $reply = ($reply + "`n" + ($notes -join "`n")).Trim() }
     if ($fail) { $reply += "`n(일부는 하지 못했어요)" }
-    if ($plan.cmds.Count) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
+    # 브리핑·조회처럼 아무것도 안 바꿨으면 '되돌리려면' 안내를 붙이지 않아요
+    $u = $AstCtx.undo
+    if ($plan.cmds.Count -and $u -and (@($u.events).Count -or (ConvertTo-Json @($u.todos) -Depth 5 -Compress) -ne (ConvertTo-Json @($Todos) -Depth 5 -Compress) -or (ConvertTo-Json @($u.memos) -Depth 5 -Compress) -ne (ConvertTo-Json @($Memos) -Depth 5 -Compress) -or [string]$u.pad -ne [string]$script:PadText)) { $reply += "`n되돌리려면 '방금 거 취소해줘'" }
     Play-Chirp $(if ($fail) { 'oops' } else { 'happy' }); Wake-Up
     if ($reply.Trim()) { Ai-Say $reply ($plan.cmds.Count -gt 0 -or $plan.acts.Count -gt 0) $url }
 }
