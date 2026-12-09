@@ -91,8 +91,15 @@ class PetService : Service() {
     private var fullscreen = false
     private var lastTouch = System.currentTimeMillis()
 
-    private val blinkSeq = intArrayOf(R.drawable.bird_blink2, R.drawable.bird_blink3, R.drawable.bird_blink4, R.drawable.bird_blink3, R.drawable.bird_blink2)
-    private val flapSeq = intArrayOf(R.drawable.bird_flap1, R.drawable.bird_flap2, R.drawable.bird_flap3, R.drawable.bird_flap4, R.drawable.bird_flap5, R.drawable.bird_flap6, R.drawable.bird_flap7, R.drawable.bird_flap8)
+    // 모자 쓴 그림 (모자를 바꾸면 2초 안에 따라 바뀌어요)
+    private var hatNow = "?"
+    private var blinkSeq = IntArray(5); private var flapSeq = IntArray(8); private var still = R.drawable.bird_blink1; private var flap2 = R.drawable.bird_flap2
+    private fun loadHat() {
+        val h = Hat.current(); if (h == hatNow) return; hatNow = h
+        blinkSeq = listOf("blink2", "blink3", "blink4", "blink3", "blink2").map { Hat.res(this, it, h) }.toIntArray()
+        flapSeq = (1..8).map { Hat.res(this, "flap$it", h) }.toIntArray()
+        still = Hat.res(this, "blink1", h); flap2 = flapSeq[1]
+    }
 
     private val screenRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -155,7 +162,8 @@ class PetService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun addBird() {
         measureScreen()
-        bird = ImageView(this).apply { setImageResource(R.drawable.bird_blink1); scaleType = ImageView.ScaleType.FIT_CENTER }
+        loadHat()
+        bird = ImageView(this).apply { setImageResource(still); scaleType = ImageView.ScaleType.FIT_CENTER }
         val fl = FrameLayout(this)
         fl.addView(bird, FrameLayout.LayoutParams(size, size, Gravity.BOTTOM))
         lp = WindowManager.LayoutParams(size, size + dp(10f).toInt(), overlayType(),
@@ -212,6 +220,7 @@ class PetService : Service() {
 
     private fun step() {
         tick++
+        if (tick % 40 == 1L) loadHat()
         val now = System.currentTimeMillis()
         // 전체 화면(동영상·게임)이면 숨기
         if (tick % 6 == 0L) {
@@ -223,7 +232,7 @@ class PetService : Service() {
         val hour = java.time.LocalTime.now().hour
         when (st) {
             St.DRAG -> { bird.setImageResource(flapSeq[(tick % 8).toInt()]); bird.translationY = 0f }
-            St.PEEK -> { bird.setImageResource(R.drawable.bird_blink1); bird.translationY = 0f; bird.scaleX = if (x < 0) -1f else 1f }
+            St.PEEK -> { bird.setImageResource(still); bird.translationY = 0f; bird.scaleX = if (x < 0) -1f else 1f }
             St.SLEEP -> {
                 bird.setImageResource(if ((tick / 2) % 2 == 0L) R.drawable.bird_nest_sleep1 else R.drawable.bird_nest_sleep2); bird.translationY = 0f; bird.scaleX = 1f
                 if (now > until && hour in 7..22) { st = St.IDLE; until = now + 2000 }
@@ -233,7 +242,7 @@ class PetService : Service() {
                 if (abs(tx - x) <= sp) { x = tx; arrive(now) }
                 else { faceLeft = tx < x; x += if (faceLeft) -sp else sp }
                 bird.scaleX = if (faceLeft) -1f else 1f
-                bird.setImageResource(R.drawable.bird_blink1)
+                bird.setImageResource(still)
                 bird.translationY = -abs(sin(tick * 0.6)).toFloat() * dp(7f)   // 콩콩 뛰며 걷기
                 bird.rotation = if (faceLeft) -4f * sin(tick * 0.6).toFloat() else 4f * sin(tick * 0.6).toFloat()
                 place()
@@ -252,14 +261,14 @@ class PetService : Service() {
                 hopT++
                 val ph = (hopT % 8) / 8.0
                 bird.translationY = -(kotlin.math.sin(ph * Math.PI)).toFloat() * dp(12f); bird.rotation = 0f
-                bird.setImageResource(if (ph in 0.2..0.6) R.drawable.bird_flap2 else R.drawable.bird_blink1)
+                bird.setImageResource(if (ph in 0.2..0.6) flap2 else still)
                 if (hopT >= 16) { bird.translationY = 0f; arrive(now) }
             }
             St.IDLE -> {
                 bird.rotation = 0f
                 bird.translationY = sin(tick * 0.12).toFloat() * dp(1.5f)   // 숨쉬기
                 if (blinkAt == 0L) blinkAt = now + 1500
-                if (now >= blinkAt) { val i = ((now - blinkAt) / 70L).coerceIn(0L, 1000L).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(R.drawable.bird_blink1); blinkAt = now + Random.nextLong(1500, 4500) } }
+                if (now >= blinkAt) { val i = ((now - blinkAt) / 70L).coerceIn(0L, 1000L).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(still); blinkAt = now + Random.nextLong(1500, 4500) } }
                 if (now >= until) {
                     if ((hour >= 23 || hour < 7) && Random.nextInt(4) == 0) { st = St.SLEEP; until = now + Random.nextLong(60_000, 180_000); return }
                     when (Random.nextInt(100)) {

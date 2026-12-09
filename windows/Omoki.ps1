@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.24.2'
+$AppVersion = '3.25.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -77,7 +77,7 @@ $Cfg = @{
     wander = $true; chatter = $true; scale = 1.0; sound = $true
     gasUrl = ''; account = ''; accountName = ''; accountEmail = ''; linkMode = ''; widgetOn = $false; widgetPin = $false; widgetMode = 'desk'; widgetFold = $false; widgetX = $null; widgetY = $null; widgetW = 0; widgetH = 0; leadMin = 10; mailAlert = $true; syncMin = 3
     briefDate = ''; nudgeDate = ''; hotkey = 'win'
-    opacity = 1.0; seasonal = $true; affection = 0; petDate = ''
+    opacity = 1.0; seasonal = $true; hat = 'auto'; affection = 0; petDate = ''
     dndMeeting = $true; dndFrom = ''; dndTo = ''; dndUntil = ''
     briefTime = '08:30'; wrapTime = '17:30'; wrapOn = $true; lunchTime = '11:50'; lunchOn = $true; lunchDate = ''; nightDate = ''
     stretchMin = 60; waterMin = 90; eyeMin = 0; focusMin = 25; breakMin = 5
@@ -1501,7 +1501,12 @@ $FrameNames = @('blink1','blink2','blink3','blink4','flap1','flap2','flap3','fla
 $FR = @{}; $FL = @{}
 $script:FrameDir = $null
 function Get-SeasonDir {
-    if ($Cfg.seasonal -and (Get-Date).Month -eq 12) { $d = Join-Path $SpriteDir 'xmas'; if (Test-Path (Join-Path $d 'blink1.png')) { return $d } }
+    # 모자: auto(계절 꾸미기) · none · santa · crown · ribbon · beanie · party · flowers · frog
+    $hat = [string]$Cfg.hat; if (-not $hat) { $hat = 'auto' }
+    if ($hat -eq 'none') { return $SpriteDir }
+    if ($hat -eq 'auto') { if ($Cfg.seasonal -and (Get-Date).Month -eq 12) { $hat = 'santa' } else { return $SpriteDir } }
+    $d = Join-Path $SpriteDir $(if ($hat -eq 'santa') { 'xmas' } else { $hat })
+    if ($hat -match '^[a-z]+$' -and (Test-Path (Join-Path $d 'blink1.png'))) { return $d }
     return $SpriteDir
 }
 function Load-Frames {
@@ -2406,6 +2411,11 @@ function Route-Request($req) {
         if (Test-Path $fx) { return New-Resp 200 $Mime['.png'] ([System.IO.File]::ReadAllBytes($fx)) }
         return Text-Resp 404 'not found'
     }
+    if ($req.method -eq 'GET' -and $path -match '^/sprite/(?:([a-z]+)/)?([a-z]+\d?)\.png$') {
+        $fx = if ($Matches[1]) { Join-Path (Join-Path $SpriteDir $Matches[1]) ($Matches[2] + '.png') } else { Join-Path $SpriteDir ($Matches[2] + '.png') }
+        if (Test-Path $fx) { return New-Resp 200 $Mime['.png'] ([System.IO.File]::ReadAllBytes($fx)) }
+        return Text-Resp 404 'not found'
+    }
     if ($req.method -eq 'GET' -and $path -match '^/shot/(\d{8}_\d{6})\.png$') {
         if ($req.query -ne ('k=' + $Srv.key)) { return Text-Resp 403 'forbidden' }
         $fx = Join-Path $ShotDir ($Matches[1] + '.png')
@@ -2501,7 +2511,7 @@ function Get-SettingsState {
               briefTime = [string]$Cfg.briefTime; wrapTime = [string]$Cfg.wrapTime; wrapOn = [bool]$Cfg.wrapOn; lunchTime = [string]$Cfg.lunchTime; lunchOn = [bool]$Cfg.lunchOn
               stretchMin = [int]$Cfg.stretchMin; waterMin = [int]$Cfg.waterMin; eyeMin = [int]$Cfg.eyeMin; focusMin = [int]$Cfg.focusMin; breakMin = [int]$Cfg.breakMin
               city = [string]$Cfg.city; weatherOn = [bool]$Cfg.weatherOn; pcAlert = [bool]$Cfg.pcAlert; clipHistory = [bool]$Cfg.clipHistory; snipPaste = [bool]$Cfg.snipPaste
-              seasonal = [bool]$Cfg.seasonal; scale = [double]$Cfg.scale; opacity = [double]$Cfg.opacity
+              seasonal = [bool]$Cfg.seasonal; hat = $(if ($Cfg.hat) { [string]$Cfg.hat } else { 'auto' }); scale = [double]$Cfg.scale; opacity = [double]$Cfg.opacity
               autoUpdate = [bool]$Cfg.autoUpdate; onboarded = [bool]$Cfg.onboarded }
 }
 function Get-WxState {
@@ -2736,6 +2746,11 @@ function Invoke-Api([string]$path, $j) {
             }
             if ($null -ne $j.clipHistory -and -not $Cfg.clipHistory) { $Clip.items.Clear() }
             if ($null -ne $j.seasonal) { Apply-Look }
+            if ($null -ne $j.hat -and ([string]$j.hat) -match '^(auto|none|santa|crown|ribbon|beanie|party|flowers|frog)$') {
+                $Cfg.hat = [string]$j.hat; Save-Settings; Apply-Look
+                Wake-Up; Play-Chirp 'happy'; Show-Bubble $(if ($Cfg.hat -eq 'none') { '모자 벗었어요! 시원해요~' } else { '어때요? 잘 어울려요? 🐦' }) 3
+                return @{ ok = $true; message = '모자를 바꿨어요' }
+            }
             $lims = @{ stretchMin = @(0, 240); waterMin = @(0, 240); eyeMin = @(0, 120); focusMin = @(5, 120); breakMin = @(1, 60) }
             foreach ($k in $lims.Keys) {
                 if ($null -ne $j.$k) { $Cfg[$k] = [Math]::Max($lims[$k][0], [Math]::Min($lims[$k][1], [int]$j.$k)); $msg = '저장했어요'; if ($k -match '^(stretch|water|eye)Min$') { $Hl[$k -replace 'Min$', ''] = (Get-Date).AddMinutes([Math]::Max(1, [int]$Cfg[$k])) } }

@@ -85,23 +85,29 @@ fun Modifier.press(enabled: Boolean = true, role: Role = Role.Button, onClick: (
     return this.graphicsLayer { scaleX = sc; scaleY = sc }.clickable(interactionSource = src, indication = null, enabled = enabled, role = role, onClick = onClick)
 }
 
+/** 지금 고른 모자 (바꾸면 앱 안 오목이도 바로 바뀌어요) */
+object HatState { var hat by androidx.compose.runtime.mutableStateOf(com.adeccokorea.omoki.pet.Hat.current()) }
+
 /** 오목이 (도트 그림, 눈 깜빡임·날갯짓) */
 @Composable
 fun Bird(size: Dp, mood: String = "", modifier: Modifier = Modifier, sleeping: Boolean = false) {
     var frame by remember { mutableIntStateOf(0) }
-    val blink = listOf(R.drawable.bird_blink1, R.drawable.bird_blink2, R.drawable.bird_blink3, R.drawable.bird_blink4, R.drawable.bird_blink3, R.drawable.bird_blink2)
-    val flap = listOf(R.drawable.bird_flap1, R.drawable.bird_flap2, R.drawable.bird_flap3, R.drawable.bird_flap4, R.drawable.bird_flap5, R.drawable.bird_flap6, R.drawable.bird_flap7, R.drawable.bird_flap8)
-    var res by remember { mutableIntStateOf(R.drawable.bird_blink1) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val hat = HatState.hat
+    val blink = listOf("blink1", "blink2", "blink3", "blink4", "blink3", "blink2").map { com.adeccokorea.omoki.pet.Hat.res(ctx, it, hat) }
+    val flap = (1..8).map { com.adeccokorea.omoki.pet.Hat.res(ctx, "flap$it", hat) }
+    val still = com.adeccokorea.omoki.pet.Hat.res(ctx, "blink1", hat)
+    var res by remember(hat) { mutableIntStateOf(still) }
     LaunchedEffect(sleeping) {
         if (sleeping) { while (true) { res = R.drawable.bird_nest_sleep1; delay(700); res = R.drawable.bird_nest_sleep2; delay(700) } }
     }
-    LaunchedEffect(mood, sleeping) {
+    LaunchedEffect(mood, sleeping, hat) {
         if (sleeping) return@LaunchedEffect
-        if (mood.isNotEmpty()) { repeat(2) { for (f in flap) { res = f; delay(55) } }; res = R.drawable.bird_blink1 }
+        if (mood.isNotEmpty()) { repeat(2) { for (f in flap) { res = f; delay(55) } }; res = still }
         while (true) {
             delay(2200L + Random.nextLong(2600))
             for (f in blink) { res = f; delay(45) }
-            res = R.drawable.bird_blink1
+            res = still
             frame++
         }
     }

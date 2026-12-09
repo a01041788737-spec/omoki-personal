@@ -358,6 +358,12 @@ body.widgetmode #widget{display:flex;flex-direction:column;height:100vh}
 @keyframes popin{from{transform:translateY(8px) scale(.97);opacity:0}to{transform:none;opacity:1}}
 @keyframes popfade{from{opacity:0}to{opacity:1}}
 .calgrid .cd.hol .n{color:#D93D42} .calgrid .hn{font-size:9.5px;color:#D93D42;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+
+.hats{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
+.hat{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:6px 2px;cursor:pointer;font-size:11.5px;color:var(--muted)}
+.hat img{width:52px;height:48px;object-fit:contain;image-rendering:pixelated}
+.hat .nohat{height:48px;display:grid;place-items:center;font-size:22px}
+.hat.on{border-color:var(--accent);background:var(--accent-weak);color:var(--accent-text);font-weight:600}
 </style>
 </head>
 <body>
@@ -1056,6 +1062,7 @@ async function renderLog(force){
 }
 
 /* ---------- 설정 ---------- */
+const HATS = [['auto','자동 (계절)','blink1.png'],['none','안 쓰기',''],['santa','산타','xmas/blink1.png'],['crown','왕관','crown/blink1.png'],['ribbon','리본','ribbon/blink1.png'],['beanie','털모자','beanie/blink1.png'],['party','파티','party/blink1.png'],['flowers','꽃 화관','flowers/blink1.png'],['frog','개구리','frog/blink1.png']];
 function sw(key, title, sub){ const on = S.settings[key]; return `<div class="switch${on ? ' on' : ''}" data-act="sw" data-key="${key}" role="switch" aria-checked="${on}" tabindex="0"><div class="main"><div>${title}</div><div class="sub">${sub}</div></div><div class="tg"></div></div>`; }
 function renderSet(){
   const m = $('main');
@@ -1064,6 +1071,7 @@ function renderSet(){
     m.innerHTML = `<div class="section"><div class="card">
         <div class="row click" data-act="tab" data-tab="tool"><div class="main"><div class="title">바로가기 · 상용구 · 클립보드 · 집중 타이머</div><div class="sub">/이름 으로 여는 바로가기, 자주 쓰는 문구, 최근 복사한 글</div></div><span class="hint">›</span></div>
         <div class="row click" data-act="tab" data-tab="log"><div class="main"><div class="title">업무일지 · 통계 · 백업</div><div class="sub">날짜별로 한 일은 캘린더에서 날짜를 눌러도 보여요</div></div><span class="hint">›</span></div></div></div>
+      <div class="section"><div class="sec-head"><h2>오목이 모자</h2></div><div class="card pad"><div class="hats" id="hatBox"></div><div class="note" style="margin-top:6px">휴대폰 오목이 모자는 휴대폰 설정에서 따로 골라요.</div></div></div>
       <div class="section"><div class="sec-head"><h2>로그인 · 구글 캘린더 · 지메일</h2></div><div class="form">
       <div id="acctBox"></div>
       <div id="gasStatus" class="status-line"></div>
@@ -1130,6 +1138,8 @@ function renderSet(){
   if ($('hkNow')) $('hkNow').textContent = '지금 단축키: ' + hkLabel();
   document.querySelectorAll('#hkChoice label').forEach(l => { const on = l.dataset.hk === (S.settings.hotkey || 'win'); l.classList.toggle('on', on); l.querySelector('input').checked = on; });
   const gs = $('gasStatus'); gs.className = 'status-line ' + st[0]; gs.textContent = S.gas.loginOpen ? (S.gas.loginErr || '로그인 창에서 내 구글 계정으로 로그인해 주세요') : S.gas.syncing ? '연결 확인하는 중...' : st[1];
+  const hb = $('hatBox'), hk = S.settings.hat || 'auto';
+  if (hb && hb.dataset.k !== hk){ hb.dataset.k = hk; hb.innerHTML = HATS.map(([k, t, img]) => `<button class="hat${k === hk ? ' on' : ''}" data-act="hat" data-hat="${k}">${img ? `<img src="/sprite/${img}?k=${encodeURIComponent(K)}" alt="">` : '<span class="nohat">🚫</span>'}<span>${t}</span></button>`).join(''); }
   const ab = $('acctBox'), acKey = [S.gas.account, S.gas.accountName, S.gas.accountEmail, !!S.gas.loginOpen].join('|');
   if (ab && ab.dataset.k !== acKey){
     ab.dataset.k = acKey;
@@ -1152,7 +1162,7 @@ function renderSet(){
     + sw('pcAlert', 'PC 상태 알림', '배터리 부족·디스크 부족·인터넷 끊김을 알려줘요')
     + sw('clipHistory', '클립보드 기록', '복사한 글을 설정 > 바로가기·상용구·클립보드에 모아 둬요 (저장 안 함)')
     + sw('snipPaste', '상용구 바로 붙여넣기', hkLabel() + ' 에서 /상용구 를 고르면 하던 창에 바로 붙여 넣어요')
-    + sw('seasonal', '계절 꾸미기', '12월엔 산타 모자를 써요')
+    + sw('seasonal', '계절 꾸미기', "모자를 '자동'으로 두면 12월엔 산타 모자를 써요")
     + sw('wander', '돌아다니기', '작업표시줄 위를 걸어 다니고 가끔 날아요')
     + sw('chatter', '가끔 말 걸기', '30분쯤마다 가볍게 말을 걸어요')
     + sw('startup', IS_MAC() ? '로그인 시 자동 실행' : '윈도우 시작 시 자동 실행', '컴퓨터를 켜면 오목이도 같이 출근해요');
@@ -1373,6 +1383,7 @@ document.addEventListener('click', async e => {
     case 'loginBrowser': {
       r = await api('/api/account', {op: 'loginBrowser', id: 'me'}); break;
     }
+    case 'hat': r = await api('/api/settings', {hat: el.dataset.hat}); break;
     case 'rename': { const v = prompt('오목이가 부를 내 이름', S.gas.accountName || ''); if (v === null) return; r = await api('/api/settings', {accountName: v.trim()}); break; }
     case 'relogin': r = await api('/api/account', {op: 'login', id: 'me'}); break;
     case 'logout': if (!(await ask('로그아웃할까요?', '캘린더·메일 연결이 끊겨요. (할 일·메모는 그대로예요)', '로그아웃'))) return; r = await api('/api/account', {op: 'logout'}); break;
