@@ -354,6 +354,7 @@ class PetService : Service() {
                 setOnClickListener { hideMenu(); act() }
             })
         }
+        item("🎤 말로 하기") { try { startActivity(Intent(this, QuickActivity::class.java).putExtra("listen", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) } catch (_: Exception) { } }
         item("✏️ 빠른 입력") { onTap() }
         item("💬 오목이 앱 열기") { try { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { } }
         item("😴 30분 숨기기") { hideFor(30) }

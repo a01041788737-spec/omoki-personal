@@ -1,11 +1,11 @@
 {
- "version": "3.25.0",
- "notes": "오목이 모자: 산타·왕관·리본·털모자·파티·꽃 화관·개구리 (PC 설정 > 오목이 모자 · 휴대폰 설정 > 오목이 모자)",
+ "version": "3.25.1",
+ "notes": "휴대폰 빠른 입력에서 바로 음성 인식 (앱·구글 창 없이, 말하는 글자가 실시간으로) · 화면 위 오목이 길게 누르기 > 🎤 말로 하기",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "82db5e2e05b6fa9af1505a0005237ca97abd58daf96c9d55b961427a3ceefc1b"
+    "sha256": "e61b581b2e21f7d289804dee5e00e428f4ed22edc8a848d4d05a01af9b738cbb"
    },
    {
     "path": "README.txt",
@@ -474,7 +474,7 @@
   ]
  },
  "mac": {
-  "version": "3.25.0",
+  "version": "3.25.1",
   "shell": 11,
   "res": [
    {
@@ -637,7 +637,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "789e1aa3958f95d5ac81ced531231e0203da5fe8f1e711151fa09ed9e8fea847"
+    "sha256": "969db38cec39234976bc9534050e775072dbbea72485690a61eca63fe4983d39"
    },
    {
     "path": "dmg/background.png",
