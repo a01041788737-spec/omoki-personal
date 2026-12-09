@@ -82,7 +82,11 @@ class QuickActivity : ComponentActivity() {
                         }
                         AnimatedVisibility(asked && (vm.thinking || (last != null && !last.me)), enter = fadeIn() + expandVertically()) {
                             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(C.Card).padding(14.dp)) {
-                                Text(if (vm.thinking) "생각하는 중…" else last?.text ?: "", style = T.Body)
+                                Column {
+                                    Text(if (vm.thinking) "생각하는 중…" else last?.text ?: "", style = T.Body)
+                                    // 시간 고르기·버튼 같은 카드도 여기서 바로 (앱을 안 열어도 돼요)
+                                    if (!vm.thinking && last != null && last.card != null) { androidx.compose.foundation.layout.Spacer(Modifier.padding(top = 6.dp)); com.adeccokorea.omoki.ui.ChatCard(last.card, last, st, vm, this@QuickActivity) }
+                                }
                             }
                         }
                         var slashOff by remember { mutableStateOf<String?>(null) }

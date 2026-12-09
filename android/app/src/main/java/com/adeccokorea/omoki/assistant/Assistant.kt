@@ -390,6 +390,8 @@ class Assistant(private val ctx: Context) {
                             }
                         }
                         val rr = run(x, true); if (rr.effect != null) eff = rr.effect; if (rr.card != null) card = rr.card
+                        // 대답만 하고 실제로는 못 한 경우를 숨기지 않아요
+                        if (rr.mood == "oops" || Regex("못 찾|못 넣|못 했|못 열|할 수 없|없어요\\.|PC 오목이에서").containsMatchIn(rr.text)) { fail++; notes.add("· " + rr.text.lineSequence().first()) }
                     } catch (e: Exception) { fail++ }
                 }
             }
@@ -570,7 +572,7 @@ class Assistant(private val ctx: Context) {
     }
 
     /** 버튼 명령: @todo / @memo / @note / @event */
-    fun command(cmd: String): Reply? {
+    suspend fun command(cmd: String): Reply? {
         val i = cmd.indexOf(' '); if (!cmd.startsWith("@") || i < 0) return null
         val body = cmd.substring(i + 1)
         return when (cmd.substring(0, i)) {
@@ -609,10 +611,18 @@ class Assistant(private val ctx: Context) {
         val title = Store.s.notes.firstOrNull { it.id == id }?.title ?: "메모장"
         return Reply("'$title'에 적었어요. PC 바탕화면 메모에도 바로 보여요.", JSONObject().put("type", "note").put("id", id), mood = "done")
     }
-    private fun eventCard(text: String): Reply {
+    private suspend fun eventCard(text: String): Reply {
         val p = Kt.parseWhen(text)
         if (!Store.s.account.signedIn) return Reply("로그인하면 구글 캘린더에 넣어 드릴게요. (설정 > 로그인)")
         val start = if (p.hasTime && p.due != null) p.due else null
+        // 시간까지 말했으면 묻지 않고 바로 넣어요 (PC 와 같게). 시간이 없을 때만 고르기 카드
+        if (start != null) {
+            val r = com.adeccokorea.omoki.data.Sync.addEvent(p.title, start, 60)
+            if (!r.ok) return Reply("캘린더에 못 넣었어요 · ${r.error}", mood = "oops")
+            r.data.optString("id").takeIf { it.isNotEmpty() }?.let { snap?.events?.add(it) }
+            val done = JSONObject().put("type", "event").put("title", p.title).put("start", start).put("hasTime", true).put("minutes", 60).put("done", true)
+            return Reply("📅 캘린더에 넣었어요! ${Kt.formatWhen(start, true)} ${p.title}\n되돌리려면 '방금 거 취소해줘'", done, mood = "done")
+        }
         val card = JSONObject().put("type", "event").put("title", p.title).put("start", start ?: (p.due ?: Kt.ms(Kt.today().plusDays(1).atTime(10, 0))))
             .put("hasTime", start != null).put("minutes", 60)
         return Reply(if (start != null) "캘린더에 넣을게요. 이대로 맞나요?" else "몇 시로 넣을까요? 시간을 골라 주세요.", card)
@@ -621,7 +631,7 @@ class Assistant(private val ctx: Context) {
     // ---------- 동작 ----------
     private suspend fun run(a: Match, inner: Boolean = false): Reply {
         val now = System.currentTimeMillis()
-        if (!inner && a.op in listOf("todo", "memo", "remind", "tododone", "tododel", "todopri", "todosnooze", "todoclean", "memodel", "noteadd", "clipmemo", "multi"))
+        if (!inner && a.op in listOf("event", "todo", "memo", "remind", "tododone", "tododel", "todopri", "todosnooze", "todoclean", "memodel", "noteadd", "clipmemo", "multi"))
             snap = Snap(now, a.label, Store.s.todos, Store.s.memos, Store.s.notes)
         if (a.op in listOf("chat", "lotto", "rand", "genpw", "info") && a.id != "pick") lastAct = a
         if (a.op in listOf("tododone", "tododel", "todopri", "todosnooze")) findTodo(a.a)?.let { lastTodo = it.title; lastAt = now }
@@ -677,7 +687,7 @@ class Assistant(private val ctx: Context) {
             "lock" -> return Reply("화면 잠그기는 PC 오목이에서 돼요.")
             "vol" -> return Reply(when (a.id) { "volup" -> "소리를 키웠어요 🔊"; "voldown" -> "소리를 줄였어요 🔉"; else -> "음소거했어요 🔇" },
                 effect = Effect.Volume(when (a.id) { "volup" -> 1; "voldown" -> -1; else -> 0 }))
-            "home" -> return Reply(listOf("저는 둥지에서 쉬고 있을게요. 부르면 바로 나와요!", "잘 자요~ 아니 잘 쉬어요! 삐요").random())
+            "home" -> { if (com.adeccokorea.omoki.pet.PetService.cur != null) { com.adeccokorea.omoki.pet.PetService.hide(30); return Reply("30분 동안 둥지에서 쉬고 올게요. 길게 누른 메뉴나 알림에서 다시 부를 수 있어요!") }; return Reply(listOf("저는 둥지에서 쉬고 있을게요. 부르면 바로 나와요!", "잘 자요~ 아니 잘 쉬어요! 삐요").random())
             "wake" -> return Reply("부르셨어요? 삐요!", mood = "happy")
             "widget" -> return Reply("휴대폰에서는 홈 화면을 길게 눌러 '위젯'에서 오목이를 골라 주세요! 할 일·일정·메모장 위젯이 있어요.")
             "tab" -> return Reply("열어 드릴게요!", effect = Effect.Tab(when (a.id) { "tab_todo" -> "tasks"; "tab_memo" -> "memos"; "tab_set" -> "settings"; "tab_event", "tab_log" -> "cal"; else -> "today" }))

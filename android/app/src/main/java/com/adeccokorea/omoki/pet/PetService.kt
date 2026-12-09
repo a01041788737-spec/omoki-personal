@@ -60,6 +60,7 @@ class PetService : Service() {
         fun stop(ctx: Context) { try { ctx.stopService(Intent(ctx, PetService::class.java)) } catch (_: Exception) { } }
         /** 오목이가 떠 있으면 말풍선으로 알려 줘요 */
         fun say(text: String, sec: Int = 6) { val s = cur ?: return; s.h.post { s.showBubble(text, sec) } }
+        fun hide(min: Int) { val s = cur ?: return; s.h.post { s.hideFor(min) } }
         fun syncWithPref(ctx: Context) { if (Store.prefBool("petOn", false) && canShow(ctx)) start(ctx) else stop(ctx) }
         /** 업데이트·재부팅 뒤: 다시 띄워 보고, 안 되면(권한 꺼짐·백그라운드 제한) 눌러서 다시 켜는 알림 */
         fun afterUpdate(ctx: Context) {
@@ -324,7 +325,7 @@ class PetService : Service() {
         st = St.DRAG; h.postDelayed({ if (st == St.DRAG) { st = St.IDLE; until = System.currentTimeMillis() + 2000 } }, 900)
     }
 
-    private fun hideFor(min: Int) {
+    fun hideFor(min: Int) {
         hideMenu(); hideBubble()
         st = St.HIDDEN; hiddenUntil = System.currentTimeMillis() + min * 60_000L
         root?.visibility = View.GONE

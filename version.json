@@ -1,11 +1,11 @@
 {
- "version": "3.26.4",
- "notes": "'방금 거 취소해줘'가 캘린더에 넣은 일정도 지워요 · 빠른 입력에서 한 일도 대화에서 되돌릴 수 있어요 (PC·휴대폰)",
+ "version": "3.27.0",
+ "notes": "빠른 입력에서도 카드(시간 고르기·버튼) 바로 쓰기 · 시간까지 말한 일정은 묻지 않고 바로 넣기 · Claude가 대답만 하고 못 한 일은 '못 했어요'로 알려 주기 · '오목이 들어가'로 화면 위 오목이 30분 쉬기",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "12f63a910cabbd40aaeac1981f72df8d98f286935dd913b4846f2ff5d96b1031"
+    "sha256": "b25800b12f5b55fff0ec62092bab3b9f10f22127458a67d0bcd88fd674942f8d"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.26.4",
+  "version": "3.27.0",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "531f46b57b28d22cb3fe8fb18a4717670abaadbe75de4b3233a852b471fbcd07"
+    "sha256": "408b02e4c9084b0cb5c0d52fb7f1f3fc222587008c9b9b43b5e55c6e1f327ed5"
    },
    {
     "path": "dmg/background.png",

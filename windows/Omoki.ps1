@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.26.4'
+$AppVersion = '3.27.0'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -4491,7 +4491,12 @@ function Ai-RunPlan($plan) {
             $a = $null
             try { $a = Get-QuickAction $c } catch { }
             if (-not $a -or $a.type -in @('none', 'ai', 'aiok', 'aino')) { $fail++; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
-            try { $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }; if ($r.fail) { $fail++ } } catch { $fail++; Write-Log "Claude 명령 실행 오류: $c $_" }
+            try {
+                $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }
+                # 대답만 하고 실제로는 못 한 경우를 숨기지 않아요 (못 찾았어요 · 못 넣었어요 …)
+                $rm = [string]$r.message
+                if ($r.fail -or $rm -match '못 찾|못 넣|못 했|못 열|할 수 없|없어요\.|실패') { $fail++; if ($rm) { $notes += ('· ' + ($rm -split "`n")[0]) } }
+            } catch { $fail++; Write-Log "Claude 명령 실행 오류: $c $_" }
         }
     }
     $url = $null

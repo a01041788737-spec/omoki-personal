@@ -160,7 +160,7 @@ private fun MsgItem(m: ChatMsg, st: AppState, vm: AppVm, act: Activity?) {
 }
 
 @Composable
-private fun ChatCard(c: org.json.JSONObject, m: ChatMsg, st: AppState, vm: AppVm, act: Activity?) {
+fun ChatCard(c: org.json.JSONObject, m: ChatMsg, st: AppState, vm: AppVm, act: Activity?) {
     val w = Modifier.widthIn(max = 310.dp).fillMaxWidth()
     when (c.optString("type")) {
         "todos" -> {
