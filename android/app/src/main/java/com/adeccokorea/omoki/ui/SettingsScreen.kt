@@ -314,6 +314,7 @@ private fun PetCard() {
                     try { ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
                 }
             }
+            Store.pref("petErr").takeIf { it.isNotEmpty() }?.let { Text("문제 기록: $it", style = T.Tiny.copy(color = C.Warn)) }
             if (on) Text("삼성폰은 '배터리 예외'에서 오목이를 '제한 없음'으로 두면 중간에 사라지지 않아요.", style = T.Tiny.copy(color = C.Faint))
         }
     }

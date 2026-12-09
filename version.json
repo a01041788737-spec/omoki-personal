@@ -1,11 +1,11 @@
 {
- "version": "3.24.0",
- "notes": "휴대폰 화면 위를 돌아다니는 오목이 (설정 > 화면 위 오목이) · 톡: 빠른 입력 · 두 번 톡: 쓰다듬기 · 길게: 메뉴 · 알림은 말풍선으로",
+ "version": "3.24.1",
+ "notes": "화면 위 오목이가 더 활발하게: 콩콩 걷기·날아다니기·제자리 뛰기·두리번·숨쉬기 (더 자주, 더 빠르게)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "7e571b09de39f72c97b15ac4442a52a4319c8d262181318f248ebea1dc90b804"
+    "sha256": "d5f3ceae8fc8a9fedd6e63798d7f2f2cfc77c1f79df2d1ee98dff789af348899"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.24.0",
+  "version": "3.24.1",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "bd55fa8916c0153c4cca02f5149f15fd22cc7049e7a4101c72bb5e5a5a2b0365"
+    "sha256": "cfac38d5eec78734069960faaff27c5ec0623b53cc773ee8a5d0663d37fb18d1"
    },
    {
     "path": "dmg/background.png",

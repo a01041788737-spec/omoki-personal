@@ -77,10 +77,11 @@ class PetService : Service() {
     private var sw = 0; private var sh = 0
 
     // 상태
-    private enum class St { IDLE, WALK, SLEEP, DRAG, PEEK, HIDDEN }
+    private enum class St { IDLE, WALK, FLY, HOP, SLEEP, DRAG, PEEK, HIDDEN }
     private var st = St.IDLE
     private var x = 0f; private var y = 0f
-    private var tx = 0f
+    private var tx = 0f; private var ty = 0f; private var hopT = 0
+    private var savedAt = 0L
     private var faceLeft = false
     private var until = 0L
     private var tick = 0L
@@ -203,8 +204,8 @@ class PetService : Service() {
     private val loop = object : Runnable {
         override fun run() {
             if (!screenOn) return
-            try { step() } catch (_: Exception) { }
-            h.postDelayed(this, if (st == St.SLEEP || st == St.HIDDEN || st == St.PEEK) 400L else 83L)
+            try { step() } catch (e: Exception) { if (Store.pref("petErr").isEmpty()) Store.setPref("petErr", e.toString().take(200)) }
+            h.postDelayed(this, if (st == St.SLEEP || st == St.HIDDEN || st == St.PEEK) 300L else 50L)
         }
     }
 
@@ -227,27 +228,61 @@ class PetService : Service() {
                 if (now > until && hour in 7..22) { st = St.IDLE; until = now + 2000 }
             }
             St.WALK -> {
-                val sp = dp(1.6f)
-                if (abs(tx - x) <= sp) { x = tx; st = St.IDLE; until = now + Random.nextLong(3000, 9000) }
+                val sp = dp(2.6f)
+                if (abs(tx - x) <= sp) { x = tx; arrive(now) }
                 else { faceLeft = tx < x; x += if (faceLeft) -sp else sp }
                 bird.scaleX = if (faceLeft) -1f else 1f
                 bird.setImageResource(R.drawable.bird_blink1)
-                bird.translationY = -abs(sin(tick * 0.55)).toFloat() * dp(5f)   // 콩콩 뛰기
+                bird.translationY = -abs(sin(tick * 0.6)).toFloat() * dp(7f)   // 콩콩 뛰며 걷기
+                bird.rotation = if (faceLeft) -4f * sin(tick * 0.6).toFloat() else 4f * sin(tick * 0.6).toFloat()
                 place()
             }
+            St.FLY -> {
+                // 날갯짓하며 날아가기
+                val dx = tx - x; val dy = ty - y; val d = kotlin.math.sqrt(dx * dx + dy * dy); val sp = dp(6f)
+                bird.setImageResource(flapSeq[(tick % 8).toInt()]); bird.rotation = 0f
+                if (d <= sp) { x = tx; y = ty; arrive(now) } else { x += dx / d * sp; y += dy / d * sp; faceLeft = dx < 0 }
+                bird.scaleX = if (faceLeft) -1f else 1f
+                bird.translationY = sin(tick * 0.4).toFloat() * dp(3f)
+                place()
+            }
+            St.HOP -> {
+                // 제자리 콩콩 (두 번)
+                hopT++
+                val ph = (hopT % 8) / 8.0
+                bird.translationY = -(kotlin.math.sin(ph * Math.PI)).toFloat() * dp(12f); bird.rotation = 0f
+                bird.setImageResource(if (ph in 0.2..0.6) R.drawable.bird_flap2 else R.drawable.bird_blink1)
+                if (hopT >= 16) { bird.translationY = 0f; arrive(now) }
+            }
             St.IDLE -> {
-                bird.translationY = 0f
-                if (now >= blinkAt) { val i = ((now - blinkAt) / 90).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(R.drawable.bird_blink1); blinkAt = now + Random.nextLong(2500, 6000) } }
+                bird.rotation = 0f
+                bird.translationY = sin(tick * 0.12).toFloat() * dp(1.5f)   // 숨쉬기
+                if (now >= blinkAt) { val i = ((now - blinkAt) / 70).toInt(); if (i < blinkSeq.size) bird.setImageResource(blinkSeq[i]) else { bird.setImageResource(R.drawable.bird_blink1); blinkAt = now + Random.nextLong(1500, 4500) } }
                 if (now >= until) {
-                    // 밤에는 졸고, 낮에는 가끔 산책
-                    val idleLong = now - lastTouch > 20 * 60_000L
-                    if ((hour >= 23 || hour < 7) && Random.nextInt(3) == 0 || idleLong && Random.nextInt(6) == 0) { st = St.SLEEP; until = now + Random.nextLong(60_000, 180_000) }
-                    else if (Random.nextInt(3) > 0) { tx = Random.nextInt(0, max(1, sw - size)).toFloat(); if (abs(tx - x) > dp(30f)) st = St.WALK else until = now + 2000 }
-                    else until = now + Random.nextLong(3000, 8000)
+                    if ((hour >= 23 || hour < 7) && Random.nextInt(4) == 0) { st = St.SLEEP; until = now + Random.nextLong(60_000, 180_000); return }
+                    when (Random.nextInt(100)) {
+                        in 0..54 -> { // 걷기
+                            tx = (x + (if (Random.nextBoolean()) 1 else -1) * Random.nextInt(dp(60f).toInt(), max(dp(61f).toInt(), (sw * 0.6f).toInt()))).coerceIn(0f, (sw - size).toFloat())
+                            if (abs(tx - x) < dp(30f)) tx = if (x > sw / 2) x - dp(120f) else x + dp(120f)
+                            st = St.WALK
+                        }
+                        in 55..74 -> { // 날아서 다른 곳으로
+                            tx = Random.nextInt(0, max(1, sw - size)).toFloat()
+                            ty = Random.nextInt((sh * 0.35f).toInt(), max((sh * 0.35f).toInt() + 1, (sh - size - dp(70f)).toInt())).toFloat()
+                            st = St.FLY
+                        }
+                        in 75..89 -> { hopT = 0; st = St.HOP }
+                        else -> { faceLeft = !faceLeft; bird.scaleX = if (faceLeft) -1f else 1f; until = now + Random.nextLong(700, 1600) }   // 두리번
+                    }
                 }
             }
             else -> { }
         }
+    }
+
+    private fun arrive(now: Long) {
+        st = St.IDLE; until = now + Random.nextLong(900, 3200); bird.rotation = 0f
+        if (now - savedAt > 30_000) { savedAt = now; Store.setPref("petX", x.toInt()); Store.setPref("petY", y.toInt()) }
     }
 
     private fun onTap() {
