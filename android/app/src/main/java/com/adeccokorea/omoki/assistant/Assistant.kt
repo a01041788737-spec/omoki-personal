@@ -377,7 +377,7 @@ class Assistant(private val ctx: Context) {
             snap = Snap(System.currentTimeMillis(), "Claude: ${plan.text}", Store.s.todos, Store.s.memos, Store.s.notes)
             for (c in plan.cmds) {
                 val m = understand(c)
-                if (m == null) { fail++; continue }
+                if (m == null) { fail++; notes.add("· 이 명령은 알아듣지 못했어요: $c"); continue }
                 val parts = if (m.op == "multi") m.list else listOf(m)
                 for (x in parts) {
                     try {
@@ -425,9 +425,9 @@ class Assistant(private val ctx: Context) {
                     "clip" -> { val x = a.optString("text"); if (x.isNotBlank()) { eff = Effect.Copy(x); notes.add("· 결과를 복사해 뒀어요") } }
                     "to_pc" -> { val x = (a.optString("text") + "\n" + a.optString("url")).trim(); if (x.isNotEmpty()) { Store.queueClip(x); com.adeccokorea.omoki.work.Reminders.syncSoon(ctx); notes.add("· PC로 보냈어요 💻 (PC 오목이가 받으면 복사돼요)") } }
                     "open_file", "find_files", "tidy_downloads", "to_phone" -> notes.add("· 그건 PC 오목이에서만 할 수 있어요")
-                    else -> fail++
+                    else -> { fail++; notes.add("· 모르는 동작이라 건너뛰었어요: ${a.optString("t")}") }
                 }
-            } catch (e: Exception) { fail++ }
+            } catch (e: Exception) { fail++; notes.add("· 오류: ${e.message ?: e.javaClass.simpleName}") }
         }
         val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (changed()) "\n되돌리려면 '방금 거 취소해줘'" else "")
         return Reply(("✨ " + plan.reply + tail).trim(), card = card, effect = eff, mood = if (fail > 0) "oops" else "happy")
@@ -448,10 +448,16 @@ class Assistant(private val ctx: Context) {
         return Reply("되돌렸어요 ↩ · ${u.label}" + (if (gone > 0) "\n📅 캘린더에 넣은 일정 ${gone}개도 지웠어요" else ""), mood = "happy")
     }
 
+    private fun partial(t: String, at: Int, len: Int): Boolean {
+        val rest = (t.substring(0, at) + " " + t.substring(at + len)).replace(Regex("[\\s?？!.~,ㅎㅋ]|좀|줘|해줘|알려줘|오목아|오목이"), "")
+        return rest.length > 6 && rest.length > len / 2
+    }
     fun match(text: String): Match? {
         val t = clean(text); if (t.isEmpty()) return null
         for (it in dict.intents) {
             val m = it.rx?.find(t) ?: continue
+            // 긴 문장의 앞부분만 걸린 거면 (예: '다음 회의때 … 메모해놔' 가 '다음 회의' 로) 이 규칙은 건너뛰어요
+            if (partial(t, m.range.first, m.value.length)) continue
             fun g(i: Int) = if (i > 0 && i < m.groupValues.size) m.groupValues[i].trim() else ""
             val a = g(it.a); var n = g(it.n).toIntOrNull() ?: 0; var x = g(it.x); val u = g(it.u)
             when (it.op) {

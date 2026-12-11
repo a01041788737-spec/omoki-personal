@@ -1,11 +1,11 @@
 {
- "version": "3.27.0",
- "notes": "빠른 입력에서도 카드(시간 고르기·버튼) 바로 쓰기 · 시간까지 말한 일정은 묻지 않고 바로 넣기 · Claude가 대답만 하고 못 한 일은 알려 주기 · 브리핑처럼 바꾼 게 없으면 '되돌리려면' 안내 빼기 · AI를 Sonnet으로 · '오목이 들어가'로 화면 위 오목이 30분 쉬기",
+ "version": "3.27.1",
+ "notes": "긴 문장의 앞부분만 보고 엉뚱하게 대답하던 문제 수정 (예: '다음 회의때 … 메모해놔') · '오늘 할일 브리핑해' 바로 브리핑 · Claude 명령이 실패하면 무엇이 왜 안 됐는지 표시",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "60d83954e481fd7b1863c3f4167b2ee5cb1ba2d93af14b8e41b7fa771528eaf9"
+    "sha256": "7e3633603e9049d771f700b0c6c9256189d4f22b1ee228d24f69865ef422cfed"
    },
    {
     "path": "README.txt",
@@ -177,7 +177,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
+    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
    },
    {
     "path": "ui/index.html",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.27.0",
+  "version": "3.27.1",
   "shell": 11,
   "res": [
    {
@@ -331,7 +331,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
+    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
    },
    {
     "path": "ui/index.html",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "408b02e4c9084b0cb5c0d52fb7f1f3fc222587008c9b9b43b5e55c6e1f327ed5"
+    "sha256": "36acc8c2ff13a0496fef9c5825e61f59cc3431511493d6bd0a3dfcee66c08f96"
    },
    {
     "path": "dmg/background.png",
@@ -549,7 +549,7 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "364acfde1aee6bbf9d6d3b4eda6dbcdd9dba49072a1dbc30aea1ac98f5a4886b"
+    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
    },
    {
     "path": "res/ui/index.html",

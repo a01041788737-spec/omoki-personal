@@ -2,7 +2,7 @@
 # 실행: start.vbs 더블클릭 (문제가 있으면 start_debug.bat 로 오류 확인)
 
 $ErrorActionPreference = 'Stop'
-$AppVersion = '3.27.0'
+$AppVersion = '3.27.1'
 $WarningPreference = 'SilentlyContinue'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -867,6 +867,9 @@ function Get-Intent([string]$text) {
         if (-not $it.rx) { continue }
         $mx = $it.rx.Match($tx)
         if (-not $mx.Success) { continue }
+        # 긴 문장의 앞부분만 걸린 거면 (예: '다음 회의때 … 메모해놔' 가 '다음 회의' 로) 이 규칙은 건너뛰어요
+        $rest = ($tx.Remove($mx.Index, $mx.Length)) -replace '[\s?？!.~,ㅎㅋ]|좀|줘|해줘|알려줘|오목아|오목이', ''
+        if ($rest.Length -gt 6 -and $rest.Length -gt ($mx.Length / 2)) { continue }
         $aa = if ($it.a) { $mx.Groups[[int]$it.a].Value.Trim() } else { '' }
         $nn = 0; if ($it.n) { [void][int]::TryParse($mx.Groups[[int]$it.n].Value, [ref]$nn) }
         $xx = if ($it.x) { $mx.Groups[[int]$it.x].Value.Trim() } else { '' }
@@ -4490,7 +4493,7 @@ function Ai-RunPlan($plan) {
         foreach ($c in $plan.cmds) {
             $a = $null
             try { $a = Get-QuickAction $c } catch { }
-            if (-not $a -or $a.type -in @('none', 'ai', 'aiok', 'aino')) { $fail++; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
+            if (-not $a -or $a.type -in @('none', 'ai', 'aiok', 'aino')) { $fail++; $notes += "· 이 명령은 알아듣지 못했어요: $c"; Write-Log "Claude 명령을 못 알아들음: $c"; continue }
             try {
                 $r = $null; if ($a.type -eq 'intent') { $r = Run-Intent $a $false $true } else { $r = Run-QuickAction $a $false }
                 # 대답만 하고 실제로는 못 한 경우를 숨기지 않아요 (못 찾았어요 · 못 넣었어요 …)
@@ -4590,7 +4593,7 @@ function Ai-RunAct($a, $plan) {
         }
         'tidy_downloads' { return @{ note = ('· ' + (Tidy-Downloads)) } }
     }
-    return @{ fail = $true }
+    return @{ fail = $true; note = "· 모르는 동작이라 건너뛰었어요: $t" }
 }
 # 큰 내용은 조각으로 나눠 보내요 (GET 주소 길이 제한)
 function Send-GasBody([string]$kind, [hashtable]$obj, $ctx) {
