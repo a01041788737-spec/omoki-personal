@@ -104,7 +104,7 @@ function handle_(p) {
   if (p.action === 'aiget') { const ai = aiInfo_(); return { ok: true, k: ai.k, at: ai.at }; }
   if (BODY_ACTS.indexOf(String(p.action)) >= 0) return bodyAct_(String(p.action), typeof p.body === 'object' && p.body ? p.body : decodeBody_(p.d));
   const r = sync_(); r.user = me_(); r.id = id; r.name = u.name || '';
-  r.brain = brainList_(); r.ai = aiInfo_();
+  r.brain = brainList_(); r.learn = learnMap_(); r.ai = aiInfo_();
   if (p.box) r.inbox = popBox_(String(p.box));
   return r;
 }
@@ -462,13 +462,15 @@ function addEvent_(p) {
 }
 
 // ---------------- Claude 비서가 시키는 일 (일정 고치기·지우기, 메일 읽기·답장 초안, 기억, 기기끼리 보내기) ----------------
-const BODY_ACTS = ['evedit', 'draft', 'mailget', 'brain', 'push', 'box', 'cal'];
+const BODY_ACTS = ['evedit', 'draft', 'mailget', 'brain', 'push', 'box', 'cal', 'learn', 'miss'];
 function bodyAct_(a, b) {
   b = b || {};
   if (a === 'evedit') return evEdit_(b);
   if (a === 'draft') return draft_(b);
   if (a === 'mailget') return mailGet_(b);
   if (a === 'brain') return brain_(b);
+  if (a === 'learn') return learn_(b);
+  if (a === 'miss') return miss_(b);
   if (a === 'push') return push_(b);
   if (a === 'cal') return calRange_(b);
   if (a === 'box') return { ok: true, inbox: popBox_(String(b.to || 'phone')), brain: brainList_() };
@@ -534,6 +536,29 @@ function brain_(b) {
   if (b.add) { const x = clip_(b.add, 200).trim(); if (x && l.indexOf(x) < 0) l.push(x); while (l.length > 60) l.shift(); }
   US_().setProperty('BRAIN', JSON.stringify(l));
   return { ok: true, brain: l };
+}
+// 배운 말: 처음 보는 말을 Claude 가 명령으로 풀면 그 짝을 저장 (PC·휴대폰 같이 써요)
+function learnMap_() { try { return JSON.parse(US_().getProperty('LEARN') || '{}'); } catch (e) { return {}; } }
+function learn_(b) {
+  const m = learnMap_();
+  if (b.del != null) { const q = String(b.del); if (q === '*') { Object.keys(m).forEach(function (k) { delete m[k]; }); } else delete m[q]; }
+  if (b.k && b.c) {
+    const c = [].concat(b.c).map(function (x) { return clip_(x, 200); }).slice(0, 5);
+    delete m[String(b.k)]; m[clip_(b.k, 120)] = { c: c, t: clip_(b.t || b.k, 200), at: Date.now() };
+    const ks = Object.keys(m).sort(function (x, y) { return (m[x].at || 0) - (m[y].at || 0); });
+    while (ks.length > 200) delete m[ks.shift()];
+  }
+  US_().setProperty('LEARN', JSON.stringify(m));
+  return { ok: true, learn: m };
+}
+// 오목이가 못 한 일 모아 두기 (기능 추가 거리)
+function missList_() { try { return JSON.parse(US_().getProperty('MISS') || '[]'); } catch (e) { return []; } }
+function miss_(b) {
+  let l = missList_();
+  if (b.clear) l = [];
+  if (b.text) { l.push({ at: Date.now(), text: clip_(b.text, 200), why: clip_(b.why || '', 200), dev: clip_(b.dev || '', 20) }); while (l.length > 100) l.shift(); }
+  US_().setProperty('MISS', JSON.stringify(l));
+  return { ok: true, miss: l };
 }
 // PC ↔ 휴대폰 보내기 함
 function popBox_(to) {

@@ -243,6 +243,28 @@ class Assistant(private val ctx: Context) {
     private fun clipNow(): String = try {
         ctx.getSystemService(android.content.ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim() ?: ""
     } catch (e: Exception) { "" }
+    // ---------- 배우기: 처음 보는 말을 Claude 가 풀어 준 명령을 기억 (PC·휴대폰 같이) ----------
+    private fun lkey(t: String) = t.lowercase().replace(Regex("[\\s?？!.~,ㅎㅋ]|오목아|오목이"), "")
+    fun learned(): Map<String, JSONObject> = try { val o = JSONObject(Store.pref("learn", "{}")); o.keys().asSequence().associateWith { o.getJSONObject(it) } } catch (e: Exception) { emptyMap() }
+    private fun cmdsOf(o: JSONObject): List<String> { val a = o.optJSONArray("c") ?: return emptyList(); return (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } }
+    private suspend fun learnAdd(t: String, cmds: List<String>) {
+        val k = lkey(t); if (k.length < 2) return
+        val o = try { JSONObject(Store.pref("learn", "{}")) } catch (e: Exception) { JSONObject() }
+        val v = JSONObject().put("c", JSONArray(cmds)).put("t", t).put("at", System.currentTimeMillis()); o.put(k, v); Store.setPref("learn", o.toString())
+        if (Store.s.account.signedIn) com.adeccokorea.omoki.data.Sync.act("learn", JSONObject().put("k", k).put("c", JSONArray(cmds)).put("t", t))
+    }
+    private suspend fun learnDel(k: String) {
+        val o = try { JSONObject(Store.pref("learn", "{}")) } catch (e: Exception) { JSONObject() }
+        if (k == "*") Store.setPref("learn", "{}") else { o.remove(k); Store.setPref("learn", o.toString()) }
+        if (Store.s.account.signedIn) com.adeccokorea.omoki.data.Sync.act("learn", JSONObject().put("del", k))
+    }
+    // 못 한 일 모아 두기 → '/못한일' 로 보고 기능 추가 요청
+    private suspend fun missed(t: String, why: String) {
+        if (!Store.s.account.signedIn || t.startsWith("/못")) return
+        try { com.adeccokorea.omoki.data.Sync.act("miss", JSONObject().put("text", t).put("why", why.lineSequence().first().take(150)).put("dev", "휴대폰")) } catch (e: Exception) { }
+    }
+    private val corrRx = Regex("^(아니|아뇨|아니요|그게\\s*아니라|그거\\s*말고|틀렸어|잘못)")
+    private val missRx = Regex("PC 오목이에서(만)?|아직 못 하는|못 해요|할 수 없어요|못 했어요|알아듣지 못했어요|모르는 동작|기능이 없|지원하지 않")
     fun brain(): List<String> = try { val a = JSONArray(Store.pref("brain", "[]")); (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } catch (e: Exception) { emptyList() }
     private fun aiContext(q: String, f: Flags): String {
         val st = Store.s; val now = java.time.LocalDateTime.now()
@@ -295,13 +317,26 @@ class Assistant(private val ctx: Context) {
     }
     /** Claude 에게 맡기는 / 명령 */
     private suspend fun preset(t: String): Reply? {
-        val m = Regex("^/\\s*(맞춤법|브리핑|일지\\s*정리|주간\\s*회고|정리\\s*되돌리기|정리|할\\s*일\\s*뽑기|다듬기|존댓말|영어로|요약|기억\\s*목록|기억|잊어|다운로드\\s*정리)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
+        val m = Regex("^/\\s*(맞춤법|브리핑|배운\\s*것\\s*지우기|배운\\s*것|못\\s*한\\s*일\\s*비우기|못\\s*한\\s*일|일지\\s*정리|주간\\s*회고|정리\\s*되돌리기|정리|할\\s*일\\s*뽑기|다듬기|존댓말|영어로|요약|기억\\s*목록|기억|잊어|다운로드\\s*정리)\\s*(.*)$", RegexOption.DOT_MATCHES_ALL).find(t.trim()) ?: return null
         val k = m.groupValues[1].replace(Regex("\\s+"), ""); val arg = m.groupValues[2].trim()
         when (k) {
             "기억목록" -> { val b = brain(); return Reply(if (b.isEmpty()) "아직 기억해 둔 게 없어요.\n'/기억 내용' 으로 알려 주세요." else "기억해 둔 것 🧠\n" + b.takeLast(15).joinToString("\n") { "· $it" }) }
             "기억" -> { if (arg.isEmpty()) return Reply("예) /기억 주간보고는 금요일 5시까지"); return Reply(remember(arg, true), mood = "happy") }
             "잊어" -> { if (arg.isEmpty()) return Reply("예) /잊어 주간보고"); return Reply(remember(arg, false)) }
             "정리되돌리기", "다운로드정리" -> return Reply("다운로드 폴더 정리는 PC 오목이에서만 할 수 있어요.")
+            "배운것" -> { val l = learned().entries.sortedByDescending { it.value.optLong("at") }.take(20)
+                return Reply(if (l.isEmpty()) "아직 배운 말이 없어요. Claude 가 처음 보는 말을 풀어 주면 하나씩 배워요 📚" else "배운 말 📚 (이 말 → 이렇게 해요)\n" + l.mapIndexed { i, e -> "${i + 1}. ${e.value.optString("t")} → ${cmdsOf(e.value).joinToString(" / ")}" }.joinToString("\n") + "\n\n지우려면 '/배운것지우기 번호' 또는 '/배운것지우기 전부'") }
+            "배운것지우기" -> { val l = learned().entries.sortedByDescending { it.value.optLong("at") }.take(20)
+                val k = if (arg == "전부" || arg == "모두") "*" else arg.toIntOrNull()?.let { l.getOrNull(it - 1)?.key } ?: l.firstOrNull { it.value.optString("t").contains(arg) && arg.isNotEmpty() }?.key
+                    ?: return Reply("지울 걸 못 찾았어요. '/배운것' 에서 번호를 보고 '/배운것지우기 3' 처럼 써 주세요.")
+                learnDel(k); return Reply(if (k == "*") "배운 말을 모두 지웠어요." else "그 말은 잊었어요. 다음엔 다시 Claude 에게 물어볼게요.") }
+            "못한일" -> { val r = com.adeccokorea.omoki.data.Sync.act("miss", JSONObject())
+                if (!r.ok) return Reply("목록을 못 가져왔어요. ${r.error}", mood = "oops")
+                val a = r.data.optJSONArray("miss") ?: JSONArray()
+                if (a.length() == 0) return Reply("아직 못 한 일이 없어요 👍")
+                val txt = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.joinToString("\n") { "· [${it.optString("dev")}] ${it.optString("text")} → ${it.optString("why")}" }
+                return Reply("오목이가 못 한 일 ${a.length()}개 (복사해 뒀어요. 기능 추가 요청할 때 붙여 주세요)\n$txt", effect = Effect.Copy("오목이가 못 한 일\n$txt")) }
+            "못한일비우기" -> { com.adeccokorea.omoki.data.Sync.act("miss", JSONObject().put("clear", 1)); return Reply("못 한 일 목록을 비웠어요.") }
         }
         if (!com.adeccokorea.omoki.data.Ai.on() || dict.aiModel.isEmpty()) return Reply("Claude 연결이 필요해요. (설정 > Claude 연결)")
         val clipT = if (arg.isNotEmpty()) arg else ""
@@ -373,9 +408,12 @@ class Assistant(private val ctx: Context) {
     }
     private suspend fun runPlan(plan: Plan): Reply {
         var eff: Effect? = null; var fail = 0; val notes = ArrayList<String>(); var card: JSONObject? = null
-        if (plan.cmds.isNotEmpty()) {
+        // 바로잡기('아니 그거 말고 …'): 앞에서 잘못 한 걸 먼저 되돌려요
+        var cmds = plan.cmds
+        if (cmds.isNotEmpty() && understand(cmds[0])?.op == "undo") { val u = undo(); notes.add("· ${u.text.lineSequence().first()}"); cmds = cmds.drop(1) }
+        if (cmds.isNotEmpty()) {
             snap = Snap(System.currentTimeMillis(), "Claude: ${plan.text}", Store.s.todos, Store.s.memos, Store.s.notes)
-            for (c in plan.cmds) {
+            for (c in cmds) {
                 val m = understand(c)
                 if (m == null) { fail++; notes.add("· 이 명령은 알아듣지 못했어요: $c"); continue }
                 val parts = if (m.op == "multi") m.list else listOf(m)
@@ -428,6 +466,16 @@ class Assistant(private val ctx: Context) {
                     else -> { fail++; notes.add("· 모르는 동작이라 건너뛰었어요: ${a.optString("t")}") }
                 }
             } catch (e: Exception) { fail++; notes.add("· 오류: ${e.message ?: e.javaClass.simpleName}") }
+        }
+        // 잘 된 건 배워 둬요 (다음엔 같은 말이면 Claude 없이 바로). 바로잡은 거면 앞의 말에 고친 걸 배워요
+        if (fail == 0 && plan.acts.isEmpty() && cmds.isNotEmpty() && plan.reply != "배운 대로 할게요 📚" && cmds.none { understand(it)?.op in listOf("undo", "again") }) {
+            var key = plan.text
+            if (corrRx.containsMatchIn(key.trim())) {
+                val now = System.currentTimeMillis()
+                key = Store.s.chat.filter { it.me && now - it.at < 600_000L && it.text.trim() != plan.text.trim() && !corrRx.containsMatchIn(it.text.trim()) }.lastOrNull()?.text ?: ""
+            }
+            val abs = Regex("\\d+\\s*월\\s*\\d+\\s*일")
+            if (key.isNotBlank() && key.length <= 80 && cmds.none { c -> abs.findAll(c).any { !key.replace(" ", "").contains(it.value.replace(" ", "")) } }) learnAdd(key, cmds)
         }
         val tail = (if (notes.isNotEmpty()) "\n" + notes.joinToString("\n") else "") + (if (fail > 0) "\n(일부는 하지 못했어요)" else "") + (if (changed()) "\n되돌리려면 '방금 거 취소해줘'" else "")
         return Reply(("✨ " + plan.reply + tail).trim(), card = card, effect = eff, mood = if (fail > 0) "oops" else "happy")
@@ -539,6 +587,12 @@ class Assistant(private val ctx: Context) {
 
     // ---------- 답하기 ----------
     suspend fun answer(input: String): Reply {
+        val r = answer0(input)
+        val t = input.trim()
+        if (t.isNotEmpty() && !t.startsWith("/") && (r.mood == "oops" || missRx.containsMatchIn(r.text))) missed(t, r.text.removePrefix("✨ "))
+        return r
+    }
+    private suspend fun answer0(input: String): Reply {
         val t = input.trim()
         if (t.isEmpty()) return Reply("말씀해 주세요! 삐요")
         pending?.let { p ->
@@ -557,6 +611,8 @@ class Assistant(private val ctx: Context) {
         }
         val m = understand(t)
         if (m != null) return run(m)
+        // 전에 배운 말이면 Claude 없이 바로 (빠르고 사용량도 안 들어요)
+        learned()[lkey(t)]?.let { o -> val c = cmdsOf(o); if (c.isNotEmpty()) return runPlan(Plan(t, c, emptyList(), "배운 대로 할게요 📚", HashMap(), HashMap())) }
         if (com.adeccokorea.omoki.data.Ai.on() && dict.aiModel.isNotEmpty() && !t.startsWith("/")) return askClaude(t)
         if (dict.askRx?.containsMatchIn(t) == true) {
             val g = guessText(clean(t))

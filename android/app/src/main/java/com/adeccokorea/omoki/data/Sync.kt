@@ -181,6 +181,7 @@ object Sync {
         val mail = d.optJSONObject("mail")
         val mails = mail?.optJSONArray("items").mapObjects { Mail.fromServer(it) }
         d.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
+        d.optJSONObject("learn")?.let { Store.setPref("learn", it.toString()) }
         applyAi(d.optJSONObject("ai"))
         Store.edit { st ->
             st.copy(events = evs, mails = mails, unread = mail?.optInt("unread") ?: 0, lastCal = System.currentTimeMillis(),
@@ -204,6 +205,7 @@ object Sync {
     suspend fun act(action: String, body: JSONObject): Api.Res {
         val r = Api.call(action, JSONObject().put("body", body))
         if (r.ok && action == "brain") r.data.optJSONArray("brain")?.let { Store.setPref("brain", it.toString()) }
+        if (r.ok && action == "learn") r.data.optJSONObject("learn")?.let { Store.setPref("learn", it.toString()) }
         if (r.ok && action == "evedit") run(withCal = true)
         return r
     }

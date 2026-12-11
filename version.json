@@ -1,11 +1,11 @@
 {
- "version": "3.27.1",
- "notes": "긴 문장의 앞부분만 보고 엉뚱하게 대답하던 문제 수정 (예: '다음 회의때 … 메모해놔') · '오늘 할일 브리핑해' 바로 브리핑 · Claude 명령이 실패하면 무엇이 왜 안 됐는지 표시",
+ "version": "3.28.0",
+ "notes": "오목이가 배워요: Claude가 처음 보는 말을 풀어 주면 기억해서 다음엔 바로 실행 (/배운것) · '아니 그거 말고 …'로 바로잡으면 되돌리고 고친 대로 다시 하고 배우기 · 못 한 일 모아 두기 (/못한일, 복사돼요)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "7e3633603e9049d771f700b0c6c9256189d4f22b1ee228d24f69865ef422cfed"
+    "sha256": "b289c6ea983a6d01d872fcb43f43dab0f1129000967aa4f8c23dbef8e995ef8d"
    },
    {
     "path": "README.txt",
@@ -13,7 +13,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "d346db2f06bbc464a33d2a06cea948b8179c787647eafca99a5c9ab4cc96404e"
+    "sha256": "bf3b869d85bfeca0a94d0cb413e88cb00f394a01193a5d5363608cd89bda0934"
    },
    {
     "path": "google/SETUP_GOOGLE.txt",
@@ -177,7 +177,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
+    "sha256": "b419f73a2520923a2cefeab18e18b0b208a21dbfc96add71cb5c58b219b75192"
    },
    {
     "path": "ui/index.html",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.27.1",
+  "version": "3.28.0",
   "shell": 11,
   "res": [
    {
@@ -331,7 +331,7 @@
    },
    {
     "path": "ui/assistant.json",
-    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
+    "sha256": "b419f73a2520923a2cefeab18e18b0b208a21dbfc96add71cb5c58b219b75192"
    },
    {
     "path": "ui/index.html",
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "36acc8c2ff13a0496fef9c5825e61f59cc3431511493d6bd0a3dfcee66c08f96"
+    "sha256": "0caa7a867d0f0c62496ea4b136589c99ce6766e924d60773de64432833e9444a"
    },
    {
     "path": "dmg/background.png",
@@ -361,7 +361,7 @@
    },
    {
     "path": "google/Code.gs",
-    "sha256": "d346db2f06bbc464a33d2a06cea948b8179c787647eafca99a5c9ab4cc96404e"
+    "sha256": "bf3b869d85bfeca0a94d0cb413e88cb00f394a01193a5d5363608cd89bda0934"
    },
    {
     "path": "install.command",
@@ -549,7 +549,7 @@
    },
    {
     "path": "res/ui/assistant.json",
-    "sha256": "43cd6ae29ad434341106a821c123f38d46a8c8a9094ea53e95c33c56aee38c0d"
+    "sha256": "b419f73a2520923a2cefeab18e18b0b208a21dbfc96add71cb5c58b219b75192"
    },
    {
     "path": "res/ui/index.html",
