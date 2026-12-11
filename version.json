@@ -1,11 +1,11 @@
 {
- "version": "3.28.0",
- "notes": "오목이가 배워요: Claude가 처음 보는 말을 풀어 주면 기억해서 다음엔 바로 실행 (/배운것) · '아니 그거 말고 …'로 바로잡으면 되돌리고 고친 대로 다시 하고 배우기 · 못 한 일 모아 두기 (/못한일, 복사돼요)",
+ "version": "3.28.1",
+ "notes": "휴대폰: 키보드가 올라오면 화면 위 오목이가 키보드 위로 비켜 줘요 (키보드가 내려가면 원래 자리로)",
  "windows": {
   "files": [
    {
     "path": "Omoki.ps1",
-    "sha256": "b289c6ea983a6d01d872fcb43f43dab0f1129000967aa4f8c23dbef8e995ef8d"
+    "sha256": "31b223bbdbbc5088fa9df96280cc8b51ce9d9fd8f376f6ffba5ba143646acea7"
    },
    {
     "path": "README.txt",
@@ -186,7 +186,7 @@
   ]
  },
  "mac": {
-  "version": "3.28.0",
+  "version": "3.28.1",
   "shell": 11,
   "res": [
    {
@@ -349,7 +349,7 @@
    },
    {
     "path": "VERSION",
-    "sha256": "0caa7a867d0f0c62496ea4b136589c99ce6766e924d60773de64432833e9444a"
+    "sha256": "9fda905fec9674b03e796bb3140255b27f7207e3a204e0365e52eeeb2f88b73a"
    },
    {
     "path": "dmg/background.png",

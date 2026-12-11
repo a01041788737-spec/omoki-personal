@@ -104,6 +104,10 @@ class PetService : Service() {
     private var hiddenUntil = 0L
     private var fullscreen = false
     private var lastTouch = System.currentTimeMillis()
+    // 키보드: 올라오면 오목이가 키보드 위로 비켜요
+    private var probe: View? = null
+    private var imeTop = Float.MAX_VALUE
+    private var kbBackY = -1f
 
     // 모자 쓴 그림 (모자를 바꾸면 2초 안에 따라 바뀌어요)
     private var hatNow = "?"
@@ -150,7 +154,7 @@ class PetService : Service() {
         cur = null
         h.removeCallbacksAndMessages(null)
         try { unregisterReceiver(screenRx) } catch (_: Exception) { }
-        listOfNotNull(root, bubble, menu).forEach { try { wm.removeView(it) } catch (_: Exception) { } }
+        listOfNotNull(root, bubble, menu, probe).forEach { try { wm.removeView(it) } catch (_: Exception) { } }
         super.onDestroy()
     }
 
@@ -189,6 +193,7 @@ class PetService : Service() {
         lp.x = x.toInt(); lp.y = y.toInt()
         root = fl
         wm.addView(fl, lp)
+        addProbe()
 
         var downX = 0f; var downY = 0f; var startX = 0f; var startY = 0f; var dragging = false
         val gd = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
@@ -207,7 +212,8 @@ class PetService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
                     dragging = false
-                    y = y.coerceIn(dp(30f), sh - size - dp(40f))
+                    y = y.coerceIn(dp(30f), max(dp(30f), minOf(sh - size - dp(40f), kbLimit())))
+                    kbBackY = -1f
                     // 가장자리에 두면 반쯤 숨어요
                     st = when { x < -size * 0.25f -> { x = -size * 0.5f; St.PEEK }; x > sw - size * 0.75f -> { x = sw - size * 0.5f; St.PEEK }; else -> { x = x.coerceIn(0f, (sw - size).toFloat()); St.IDLE } }
                     tx = x; until = System.currentTimeMillis() + 3000; place()
@@ -215,6 +221,57 @@ class PetService : Service() {
                 }
             }
             true
+        }
+    }
+
+    // 다른 앱의 키보드를 알아채는 투명한 1px 창 (키보드가 뜨면 이 창이 줄어들어요)
+    private fun addProbe() {
+        try {
+            val v = View(this)
+            val p = WindowManager.LayoutParams(1, WindowManager.LayoutParams.MATCH_PARENT, overlayType(),
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM,
+                PixelFormat.TRANSPARENT).apply {
+                gravity = Gravity.TOP or Gravity.START
+                softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
+            }
+            wm.addView(v, p); probe = v
+        } catch (_: Exception) { probe = null }
+    }
+    private fun kbHeight(): Int {
+        var kb = 0
+        if (Build.VERSION.SDK_INT >= 30) {
+            for (v in listOfNotNull(probe, root)) {
+                val ins = v.rootWindowInsets ?: continue
+                if (ins.isVisible(WindowInsets.Type.ime())) kb = max(kb, ins.getInsets(WindowInsets.Type.ime()).bottom)
+            }
+        }
+        probe?.let { v ->
+            if (v.isAttachedToWindow) {
+                val r = android.graphics.Rect(); v.getWindowVisibleDisplayFrame(r)
+                val d = sh - r.bottom
+                if (r.bottom > 0 && d > sh * 0.2f) kb = max(kb, d)
+            }
+        }
+        return if (kb > dp(120f)) kb else 0
+    }
+    private fun kbLimit() = if (imeTop == Float.MAX_VALUE) Float.MAX_VALUE else imeTop - size - dp(14f)
+    private fun checkKeyboard() {
+        val kb = kbHeight()
+        val newTop = if (kb > 0) (sh - kb).toFloat() else Float.MAX_VALUE
+        if (newTop == imeTop) {
+            // 키보드가 떠 있는 동안 아래로 내려가지 않게
+            if (kb > 0 && y > kbLimit() && st != St.DRAG && st != St.FLY) { y = kbLimit().coerceAtLeast(dp(30f)); place() }
+            return
+        }
+        imeTop = newTop
+        if (st == St.DRAG || st == St.HIDDEN) return
+        if (kb > 0) {
+            val lim = kbLimit().coerceAtLeast(dp(30f))
+            if (y > lim) { kbBackY = y; tx = x.coerceIn(0f, (sw - size).toFloat()); ty = lim; st = St.FLY; hideMenu() }
+        } else if (kbBackY >= 0f) {
+            // 키보드가 내려가면 원래 자리로
+            tx = x.coerceIn(0f, (sw - size).toFloat()); ty = kbBackY; kbBackY = -1f
+            if (st != St.SLEEP) st = St.FLY else { y = ty; place() }
         }
     }
 
@@ -242,6 +299,7 @@ class PetService : Service() {
             val full = Build.VERSION.SDK_INT >= 30 && ins != null && !ins.isVisible(WindowInsets.Type.statusBars())
             if (full != fullscreen) { fullscreen = full; root?.visibility = if (full || st == St.HIDDEN) View.GONE else View.VISIBLE; if (full) hideBubble() }
         }
+        if (tick % 4 == 0L && !fullscreen) checkKeyboard()
         if (st == St.HIDDEN) { if (now >= hiddenUntil) { st = St.IDLE; root?.visibility = if (fullscreen) View.GONE else View.VISIBLE }; return }
         val hour = java.time.LocalTime.now().hour
         when (st) {
@@ -293,7 +351,8 @@ class PetService : Service() {
                         }
                         in 55..74 -> { // 날아서 다른 곳으로
                             tx = Random.nextInt(0, max(1, sw - size)).toFloat()
-                            ty = Random.nextInt((sh * 0.35f).toInt(), max((sh * 0.35f).toInt() + 1, (sh - size - dp(70f)).toInt())).toFloat()
+                            val hiY = minOf(sh - size - dp(70f), kbLimit()).toInt()
+                            ty = Random.nextInt(minOf((sh * 0.35f).toInt(), max(dp(40f).toInt(), hiY - 1)), max((sh * 0.35f).toInt() + 1, hiY)).toFloat().coerceAtMost(max(dp(30f), kbLimit()))
                             st = St.FLY
                         }
                         in 75..89 -> { hopT = 0; st = St.HOP }
